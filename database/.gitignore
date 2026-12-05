@@ -1,0 +1,48 @@
+node_modules/
+ayush.db
+ayush.db-shm
+ayush.db-wal
+ayush.secret
+storage/
+dist/
+.env
+data/
+*.log
+
+# databases are created inside each service's database/ folder at run time
+*/database/*.db*
+*/*/database/*.db*
+!**/database/.gitkeep
+
+# Secrets and local environment
+.env.*
+!.env.example
+.env.backup
+
+# Dependencies, logs and runtime data
+node_modules/
+*.log
+local-data/
+backend.log
+frontend.log
+
+# Local databases and database backups
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.sqlite-*
+postgres/*.sql
+postgres/*.dump
+whatsapp/auth/
+
+# Local backups and sensitive files
+*.bak
+*.bak-*
+*.backup
+*.backup-*
+*.pem
+*.key
+*.dump
+*.sql.gz
+whatsapp/
