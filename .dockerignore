@@ -1,0 +1,7 @@
+.git
+.env
+.env.backup
+*.log
+dist
+coverage
+.DS_Store
