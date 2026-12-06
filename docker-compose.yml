@@ -1,29 +1,123 @@
+x-common: &common
+  image: ayurveda-service:latest
+  build: .
+  restart: unless-stopped
+  init: true
+  env_file: .env
+  environment:
+    DATA_ROOT: /app/data
+    PORT_BASE: 5100
+    SERVICE_HOST: 0.0.0.0
+    BUS_URL: http://bus:5110
+    PLATFORM_URL: http://platform:5101
+    CLINICAL_URL: http://clinical:5107
+    AYURVEDA_URL: http://ayurveda:5102
+    LONGITUDINAL_URL: http://longitudinal:5108
+    INTEGRATIONS_URL: http://integrations:5109
+    GATEWAY_URL: http://gateway:5100
+  volumes:
+    - ayurveda_data:/app/data
+  networks:
+    - ayush-network
+
 services:
+  init-data:
+    <<: *common
+    restart: "no"
+    command: ["node", "scripts/prepare-shared-data.js"]
+  bus:
+    <<: *common
+    command: ["node", "event-bus/backend/server.js"]
+    depends_on:
+      init-data:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5110/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+  platform:
+    <<: *common
+    command: ["node", "shared-platform/backend/server.js"]
+    depends_on:
+      init-data:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5101/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+  clinical:
+    <<: *common
+    command: ["node", "services/common-clinical-service/backend/server.js"]
+    depends_on:
+      init-data:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5107/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
   ayurveda:
-    build:
-      context: .
-      dockerfile: Dockerfile
-
-    image: ayurveda-service:latest
-    container_name: ayurveda-app
-    restart: unless-stopped
-    init: true
-
-    env_file:
-      - .env
-
-    environment:
-      DATA_ROOT: /app/data
-      PORT_BASE: 5100
-      SERVICE_HOST: 127.0.0.1
-
-    volumes:
-      - ayurveda_data:/app/data
-
+    <<: *common
+    command: ["node", "services/ayurveda-service/backend/server.js"]
+    depends_on:
+      init-data:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5102/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+  longitudinal:
+    <<: *common
+    command: ["node", "longitudinal-record-service/backend/server.js"]
+    depends_on:
+      init-data:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5108/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+  integrations:
+    <<: *common
+    command: ["node", "integrations/backend/server.js"]
+    depends_on:
+      init-data:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5109/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+  gateway:
+    <<: *common
+    command: ["node", "api-gateway/backend/server.js"]
+    depends_on:
+      init-data:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5100/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+  frontend:
+    <<: *common
+    command: ["node", "node_modules/vite/bin/vite.js", "--config", "frontend-apps/ayurveda/vite.config.js"]
     ports:
-      - "127.0.0.1:5171:5171"
+      - "127.0.0.1:5271:5171"
 
-    stop_grace_period: 30s
+networks:
+  ayush-network:
+    driver: bridge
 
 volumes:
   ayurveda_data:

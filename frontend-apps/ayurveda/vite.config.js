@@ -10,6 +10,7 @@ const ROOT = path.resolve(HERE, '../..');
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, ROOT, '');
   const gatewayPort = Number(env.PORT_BASE || '5000');
+  const gatewayUrl = env.GATEWAY_URL || `http://127.0.0.1:${gatewayPort}`;
 
   return {
     root: HERE,
@@ -42,9 +43,9 @@ export default defineConfig(({ mode }) => {
       },
 
       proxy: {
-        '/v1': `http://127.0.0.1:${gatewayPort}`,
-        '/api': `http://127.0.0.1:${gatewayPort}`,
-        '/health': `http://127.0.0.1:${gatewayPort}`,
+        '/v1': gatewayUrl,
+        '/api': gatewayUrl,
+        '/health': gatewayUrl,
       },
     },
 
