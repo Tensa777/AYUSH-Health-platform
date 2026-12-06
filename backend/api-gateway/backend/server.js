@@ -49,7 +49,7 @@ const routes = [];
 const add = (methods, re, service, access, rewrite = (p) => p) => routes.push({ methods, re, service, access, rewrite });
 const ANY = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
 // Shared Platform
-add(['POST'], /^\/auth\/(otp\/send|otp\/confirm|login|register|register\/practitioner|register\/facility|register\/admin)$/, 'platform', 'public');
+add(['POST'], /^\/auth\/(otp\/send|otp\/confirm|login|register|register\/practitioner|register\/facility|register\/admin|cross-platform\/link)$/, 'platform', 'public');
 add(['POST'], /^\/patients\/register$/, 'platform', 'public');
 add(['POST'], /^\/face\/(status|enroll|verify)$/, 'platform', 'public');
 add(['GET'], /^\/aadhaar\/demo$/, 'platform', 'public');
@@ -62,6 +62,7 @@ add(['GET'], /^\/facilities\/[^/]+\/practitioners$/, 'platform', 'user');
 add(ANY, /^\/patients\/[^/]+\/(profile|medical-history|health-concerns|consents)$/, 'platform', 'user');
 add(['GET', 'POST'], /^\/patients\/[^/]+\/cross-platform-consent$/, 'platform', 'user');
 add(['GET'], /^\/patients\/[^/]+\/cross-platform-history$/, 'platform', 'user');
+add(['POST'], /^\/patients\/[^/]+\/cross-platform-link-code$/, 'platform', 'user');
 add(ANY, /^\/admin\/.*$/, 'platform', 'user');
 // Longitudinal record (timeline + consent-aware patient summary)
 add(['GET'], /^\/patients\/[^/]+\/(summary|timeline)$/, 'longitudinal', 'user');

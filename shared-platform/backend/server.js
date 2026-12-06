@@ -25,11 +25,12 @@ require('./routes-internal')(internal, c);
 
 if (process.env.SEED_DEMO !== '0') require('./seed')();
 
+app.use('/cross-platform', require('./cross-platform-api')(c.db));
 app.use('/internal', internal);
 app.use('/', v1);
 finish(app, 'platform');
 listen(app, 'platform');
-c.events.subscribe('platform', `${SERVICES.platform.url}/internal/events`, ['clinical.record.created']);
+c.events.subscribe('platform', `${SERVICES.platform.url}/internal/events`, ['clinical.record.created', 'clinical.assessment.saved']);
 void authenticate;
 
 // Optional cross-platform synchronization worker.
@@ -39,6 +40,17 @@ if (process.env.CROSS_PLATFORM_WORKER_ENABLED === 'true') {
     const crossPlatformDb = require('./db');
 
     const timer = setInterval(() => {
+
+        require('./cross-platform-consent-outbox')
+          .processPending(crossPlatformDb)
+          .catch(() => {
+            console.error('[Cross-Platform] Consent retry failed');
+          });
+
+        worker.processPendingRecords(crossPlatformDb).catch(() => {
+            console.error('[Cross-Platform] Record sync failed');
+        });
+
         worker.processPending(crossPlatformDb).catch(() => {
             console.error('[Cross-Platform] Worker execution failed');
         });

@@ -162,8 +162,81 @@ module.exports = function install(internal, c) {
     res.status(201).json({ ok: true });
   });
 
+
+  const crossConsent = require('./cross-platform-consent');
+  const crossSync = require('./cross-platform-sync');
+
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS cross_platform_record_outbox (
+      event_id TEXT PRIMARY KEY,
+      patient_id TEXT NOT NULL,
+      service_name TEXT NOT NULL,
+      source_record_id TEXT NOT NULL,
+      record_type TEXT NOT NULL,
+      recorded_at TEXT NOT NULL,
+      consent_id TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending',
+      attempts INTEGER NOT NULL DEFAULT 0,
+      next_retry_at TEXT NOT NULL
+    );
+  `);
+
+  function queueCrossPlatformRecord(e) {
+    const d = e.data || {};
+    const service = String(d.system || '').toLowerCase()
+      .replace(/^yoga.*$/, 'yoga');
+
+    if (!crossSync.SERVICES.has(service)) return;
+    if (!crossSync.UUID.test(d.patientId || '')) return;
+    if (!crossSync.UUID.test(e.id || '')) return;
+    const isAssessment = e.type === EVENTS.ASSESSMENT_SAVED;
+
+    const sourceId = isAssessment
+      ? 'assessment:' + e.id
+      : d.recordId;
+
+    const recordType = isAssessment ? 'assessment' : 'record';
+
+    if (!sourceId || !d.savedAt) return;
+
+    if (d.patientId !== process.env.CROSS_PLATFORM_TEST_PATIENT_ID) return;
+
+    const consent = crossConsent.getActiveConsent(db, d.patientId);
+    if (!consent) return;
+
+    const savedAt = Date.parse(d.savedAt);
+    const grantedAt = Date.parse(consent.captured_at);
+
+    if (!Number.isFinite(savedAt) ||
+        !Number.isFinite(grantedAt) ||
+        savedAt < grantedAt) return;
+
+    const patient = db.prepare(`
+      SELECT mobile_verified FROM patients
+      WHERE patient_id = ?
+      AND account_status IN ('Active', 'Contact Verified')
+    `).get(d.patientId);
+
+    if (!patient || Number(patient.mobile_verified) !== 1) return;
+
+    db.prepare(`
+      INSERT OR IGNORE INTO cross_platform_record_outbox
+      (event_id, patient_id, service_name, source_record_id,
+       record_type, recorded_at, consent_id, next_retry_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      e.id, d.patientId, service, String(sourceId),
+      recordType, d.savedAt, consent.consent_id, now()
+    );
+  }
+
   // ---------- events this service listens to ----------
   internal.post('/events', events.handler(async (e) => {
+    if (e.type === EVENTS.RECORD_CREATED ||
+        e.type === EVENTS.ASSESSMENT_SAVED) {
+      queueCrossPlatformRecord(e);
+    }
+
     if (e.type === EVENTS.RECORD_CREATED && e.data && e.data.patientId) audit(null, { action: 'RECORD_SAVED', type: 'patient', ref: e.data.patientId, reason: `${e.data.system || ''} record` });
   }));
 

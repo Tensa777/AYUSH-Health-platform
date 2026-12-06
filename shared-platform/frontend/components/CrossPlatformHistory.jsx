@@ -38,9 +38,9 @@ export default function CrossPlatformHistory({ healthId }) {
 
   return (
     <div className="card">
-      <h3>Cross-Platform Login History</h3>
+      <h3>Cross-Platform Health History</h3>
       <p className="muted">
-        Your connected AYUSH accounts and recent login activity.
+        Your connected AYUSH accounts, login activity and health record references.
       </p>
 
       {status === 'loading' && <p>Loading history...</p>}
@@ -64,6 +64,25 @@ export default function CrossPlatformHistory({ healthId }) {
               {data.accounts.some(a => a.serviceName === service)
                 ? 'Connected' : 'Not linked'}
             </p>
+          ))}
+
+
+          <h4>Longitudinal health records</h4>
+
+          {(data.records || []).length === 0 && (
+            <p className="muted">No synchronized health records yet.</p>
+          )}
+
+          {(data.records || []).map(record => (
+            <div className="tl" key={record.recordId}>
+              <strong>
+                {names[record.serviceName] || record.serviceName}
+              </strong>
+              <p>{record.recordType}</p>
+              <p className="muted">
+                {formatIST(record.recordedAt)}
+              </p>
+            </div>
           ))}
 
           <h4>Recent login activity</h4>

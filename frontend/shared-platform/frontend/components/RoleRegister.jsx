@@ -21,7 +21,7 @@ const errText = (err, t) => {
 
 // ONE registration flow for every role:  1) mobile number + face (same step for everybody)
 //                                        2) role details, with optional demo-Aadhaar fetch
-export default function RoleRegister({ role, title, intro, endpoint, fields, steps, aadhaarFill = [], json = false, aadhaarLink = false }) {
+export default function RoleRegister({ role, title, intro, endpoint, fields, steps, aadhaarFill = [], json = false, aadhaarLink = false, crossPlatformLink = false }) {
   const { t, lang } = useLang();
   const nav = useNavigate();
   const loc = useLocation();
@@ -36,7 +36,7 @@ export default function RoleRegister({ role, title, intro, endpoint, fields, ste
   const [cap, setCap] = useState(null);     // face captured in the browser, waiting for the OTP step
   const [faceOk, setFaceOk] = useState(false); // true when this number's registered face already matched
   const [sharedFace, setSharedFace] = useState(false);
-  const [v, setV] = useState({ ...init, mobile: loc.state?.mobile || '', abha: '', declare: false });
+  const [v, setV] = useState({ ...init, mobile: loc.state?.mobile || '', abha: '', declare: false, crossPlatformConsent: false });
   const [aadhaar, setAadhaar] = useState('');
   const [file, setFile] = useState(null);
   const [errors, setErrors] = useState({});
@@ -118,6 +118,7 @@ export default function RoleRegister({ role, title, intro, endpoint, fields, ste
       if (json) {
         const body = { ...rest, otp, consent: true };
         if (abha) body.abha = abha;
+        if (crossPlatformLink) body.crossPlatformConsent = v.crossPlatformConsent === true;
         if (aadhaarLink && aadhaar) { body.aadhaar = aadhaar; body.identityConsent = true; }
         r = await platform.post(endpoint, body, { headers });
       } else {
@@ -257,6 +258,15 @@ export default function RoleRegister({ role, title, intro, endpoint, fields, ste
             <label className="check"><input type="checkbox" checked={v.declare} onChange={(e) => set('declare', e.target.checked)} />{t(steps.declaration)}</label>
             {errors.declare && <span className="error-text">{t(errors.declare)}</span>}
           </div>
+          {crossPlatformLink && (
+            <div className="field">
+              <label className="check">
+                <input type="checkbox" checked={v.crossPlatformConsent}
+                  onChange={(e) => set('crossPlatformConsent', e.target.checked)} />
+                {t('I voluntarily consent to linking my verified mobile number with my patient identity across AYUSH services. This does not grant access to my clinical records.')}
+              </label>
+            </div>
+          )}
           <button type="submit" disabled={busy}>{busy ? t('Submitting...') : t(steps.submit)}</button>
         </form>
       </div></div>

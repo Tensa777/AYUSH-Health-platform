@@ -153,3 +153,59 @@ async function recordLogin(client, login) {
 }
 
 module.exports.recordLogin = recordLogin;
+
+async function saveLongitudinalRecord(client, record) {
+    if (!UUID.test(record.eventId) || !UUID.test(record.patientId)) {
+        throw new Error('Invalid UUID');
+    }
+
+    if (!SERVICES.has(record.serviceName)) {
+        throw new Error('Unsupported AYUSH service');
+    }
+
+    const result = await client.query(
+        `INSERT INTO cross_platform.longitudinal_records
+         (event_id, patient_id, service_name,
+          source_record_id, record_type, recorded_at)
+         VALUES ($1, $2, $3, $4, $5, $6)
+         ON CONFLICT DO NOTHING
+         RETURNING longitudinal_id`,
+        [
+            record.eventId,
+            record.patientId,
+            record.serviceName,
+            record.sourceRecordId,
+            record.recordType,
+            record.recordedAt
+        ]
+    );
+
+    if (result.rowCount === 0) {
+        const existing = await client.query(
+            `SELECT longitudinal_id
+             FROM cross_platform.longitudinal_records
+             WHERE event_id = $1
+             AND patient_id = $2
+             AND service_name = $3
+             AND source_record_id = $4
+             AND record_type = $5
+             AND recorded_at = $6`,
+            [
+                record.eventId,
+                record.patientId,
+                record.serviceName,
+                record.sourceRecordId,
+                record.recordType,
+                record.recordedAt
+            ]
+        );
+
+        if (existing.rowCount !== 1) {
+            throw new Error('Longitudinal record conflict');
+        }
+    }
+
+    return { inserted: result.rowCount === 1 };
+}
+
+module.exports.saveLongitudinalRecord = saveLongitudinalRecord;

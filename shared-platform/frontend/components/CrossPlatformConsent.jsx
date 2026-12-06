@@ -33,6 +33,20 @@ export default function CrossPlatformConsent({ healthId }) {
         noticeVersion: consent.noticeVersion
       });
 
+      if (r.status === 202 || r.data.pending) {
+        setConsent(previous => ({
+          ...previous,
+          granted,
+          pending: true
+        }));
+
+        setMessage(granted
+          ? 'Permission requested. Shared synchronization pending.'
+          : 'Local permission withdrawn. Shared withdrawal pending.');
+
+        return;
+      }
+
       setConsent(r.data);
       setMessage(granted
         ? 'Connectivity permission saved.'
@@ -68,7 +82,7 @@ export default function CrossPlatformConsent({ healthId }) {
       <p>
         Permission: <strong>
           {consent === null ? 'Unavailable' :
-            consent.granted ? 'Granted' : 'Not granted'}
+            consent.pending ? 'Synchronization pending' : consent.granted ? 'Granted' : 'Not granted'}
         </strong>
       </p>
 

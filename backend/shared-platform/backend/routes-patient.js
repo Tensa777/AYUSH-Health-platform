@@ -122,78 +122,7 @@ v1.post('/patients/:id/health-concerns', authenticate, (req, res) => {
   // Cross-platform synchronization is optional and never blocks service navigation.
   const crossPlatformSync = require('./cross-platform-sync');
 
-  v1.post('/patients/:id/cross-platform-access', authenticate, (req, res) => {
-    const p = ownPatient(req, res);
-    if (!p) return;
 
-    const serviceName = String(
-      (req.body || {}).serviceName || ''
-    ).trim().toLowerCase();
-
-    if (!crossPlatformSync.SERVICES.has(serviceName)) {
-      return res.status(400).json({
-        message: 'Unsupported AYUSH service.'
-      });
-    }
-
-    // No synchronization without explicit, active consent.
-    const consent = crossConsent.getActiveConsent(db, p.patient_id);
-
-    if (!consent) {
-      return res.json({
-        queued: false,
-        reason: 'consent_required'
-      });
-    }
-
-    if (Number(p.mobile_verified) !== 1) {
-      return res.status(403).json({
-        message: 'Verified mobile number required.'
-      });
-    }
-
-    const eventId = uuid();
-    const accessedAt = now();
-
-    // The domain services use the Shared Platform patient UUID.
-    // This is a service-scoped identity reference, not a separate login account.
-    db.prepare(`
-      INSERT INTO cross_platform_login_outbox (
-        event_id,
-        patient_id,
-        service_name,
-        service_account_id,
-        login_at,
-        auth_method,
-        consent_id,
-        next_retry_at
-      )
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(
-      eventId,
-      p.patient_id,
-      serviceName,
-      p.patient_id,
-      accessedAt,
-      'platform-session',
-      consent.consent_id,
-      accessedAt
-    );
-
-    audit(req, {
-      action: 'CROSS_PLATFORM_SERVICE_ACCESS',
-      type: 'patient',
-      ref: p.patient_id,
-      reason: serviceName
-    });
-
-    return res.status(202).json({
-      queued: true,
-      eventId,
-      serviceName,
-      accessedAt
-    });
-  });
 
 
 
@@ -211,15 +140,52 @@ v1.post('/patients/:id/health-concerns', authenticate, (req, res) => {
 
     try {
       const crossDb = require('./cross-platform-db');
+      const globalConsent = require('./cross-platform-global-consent');
 
-      const [accounts, logins] = await Promise.all([
+      let canonicalId = null;
+
+      const hasMatchingConsent = async () => {
+        const local = crossConsent.getActiveConsent(db, p.patient_id);
+        if (!local) return false;
+
+        const mapping = await crossDb.query(`
+          SELECT patient_id
+          FROM cross_platform.service_accounts
+          WHERE service_name = 'ayurveda'
+            AND service_account_id = $1
+        `, [p.patient_id]);
+
+        if (mapping.rowCount !== 1) return false;
+
+        canonicalId = mapping.rows[0].patient_id;
+        const remote = await globalConsent.getConsent(canonicalId);
+        const latest = crossConsent.getActiveConsent(db, p.patient_id);
+
+        return Boolean(
+          remote &&
+          remote.granted === true &&
+          remote.notice_version === crossConsent.NOTICE_VERSION &&
+          latest &&
+          latest.consent_id === local.consent_id
+        );
+      };
+
+
+      if (!(await hasMatchingConsent())) {
+        return res.status(403).json({
+          message: 'Global consent required.'
+        });
+      }
+
+
+      const [accounts, logins, records] = await Promise.all([
         crossDb.query(
           `SELECT service_name AS "serviceName",
                   linked_at AS "linkedAt"
            FROM cross_platform.service_accounts
            WHERE patient_id = $1
            ORDER BY linked_at DESC`,
-          [p.patient_id]
+          [canonicalId]
         ),
         crossDb.query(
           `SELECT login_id AS "loginId",
@@ -229,11 +195,24 @@ v1.post('/patients/:id/health-concerns', authenticate, (req, res) => {
            WHERE patient_id = $1
            ORDER BY login_at DESC, login_id DESC
            LIMIT 100`,
-          [p.patient_id]
+          [canonicalId]
+        )
+      ,
+        crossDb.query(
+          `SELECT longitudinal_id AS "recordId",
+                  service_name AS "serviceName",
+                  record_type AS "recordType",
+                  recorded_at AS "recordedAt"
+           FROM cross_platform.longitudinal_records
+           WHERE patient_id = $1
+           ORDER BY recorded_at DESC
+           LIMIT 100`,
+          [canonicalId]
         )
       ]);
 
-      if (!crossConsent.hasConsent(db, p.patient_id)) {
+      if (!crossConsent.hasConsent(db, p.patient_id) ||
+          !(await hasMatchingConsent())) {
         return res.status(403).json({
           message: 'Cross-platform consent required.'
         });
@@ -241,7 +220,8 @@ v1.post('/patients/:id/health-concerns', authenticate, (req, res) => {
 
       res.json({
         accounts: accounts.rows,
-        logins: logins.rows
+        logins: logins.rows,
+        records: records.rows
       });
     } catch (e) {
       console.error('[Cross-Platform] History unavailable:', e.code || e.name);
@@ -261,7 +241,70 @@ v1.post('/patients/:id/health-concerns', authenticate, (req, res) => {
     });
   });
 
-  v1.post('/patients/:id/cross-platform-consent', authenticate, (req, res) => {
+
+  v1.post('/patients/:id/cross-platform-link-code', authenticate, async (req, res) => {
+    const p = ownPatient(req, res);
+    if (!p) return;
+
+    if (p.patient_id !== process.env.CROSS_PLATFORM_TEST_PATIENT_ID ||
+        Number(p.mobile_verified) !== 1 ||
+        !['Active', 'Contact Verified'].includes(p.account_status)) {
+      return res.status(403).json({
+        message: 'Account linking is restricted to the verified pilot patient.'
+      });
+    }
+
+    const service = String((req.body || {}).serviceName || '');
+
+    if (!['unani', 'siddha', 'yoga'].includes(service)) {
+      return res.status(400).json({
+        message: 'Unsupported service.'
+      });
+    }
+
+    const local = crossConsent.getActiveConsent(db, p.patient_id);
+
+    if (!local) {
+      return res.status(403).json({
+        message: 'Cross-platform consent required.'
+      });
+    }
+
+    try {
+      const globalConsent = require('./cross-platform-global-consent');
+      const link = require('./cross-platform-link-code');
+
+      const remote = await globalConsent.getConsent(p.patient_id);
+      const latest = crossConsent.getActiveConsent(db, p.patient_id);
+
+      if (!remote || remote.granted !== true ||
+          remote.notice_version !== crossConsent.NOTICE_VERSION ||
+          !latest || latest.consent_id !== local.consent_id ||
+          remote.consent_id !== latest.consent_id) {
+        return res.status(403).json({
+          message: 'Active synchronized consent required.'
+        });
+      }
+
+      const code = link.issue(
+        db, p.patient_id, service, latest.consent_id
+      );
+
+      res.set('Cache-Control', 'no-store');
+
+      return res.status(201).json({
+        code,
+        serviceName: service,
+        expiresIn: 300
+      });
+    } catch {
+      return res.status(503).json({
+        message: 'Account linking temporarily unavailable.'
+      });
+    }
+  });
+
+  v1.post('/patients/:id/cross-platform-consent', authenticate, async (req, res) => {
     const p = ownPatient(req, res);
     if (!p) return;
 
@@ -285,6 +328,9 @@ v1.post('/patients/:id/health-concerns', authenticate, (req, res) => {
       });
     }
 
+    const consentId = uuid();
+    const consentOutbox = require('./cross-platform-consent-outbox');
+
     db.transaction(() => {
       const t = now();
 
@@ -302,9 +348,28 @@ v1.post('/patients/:id/health-concerns', authenticate, (req, res) => {
          notice_version, consent_status, captured_at, capture_method)
         VALUES (?, ?, ?, ?, ?, ?, ?, 'Web')
       `).run(
-        uuid(), u.user_id, p.patient_id,
+        consentId, u.user_id, p.patient_id,
         crossConsent.PURPOSE, crossConsent.NOTICE_VERSION,
         b.granted ? 'Granted' : 'Withdrawn', t
+      );
+
+      if (!b.granted) {
+        for (const table of [
+          'cross_platform_login_outbox',
+          'cross_platform_record_outbox'
+        ]) {
+          db.prepare(`
+            UPDATE ${table}
+            SET status = 'cancelled'
+            WHERE patient_id = ?
+            AND status = 'pending'
+          `).run(p.patient_id);
+        }
+      }
+
+      consentOutbox.enqueue(
+        db, p.patient_id, consentId,
+        b.granted, crossConsent.NOTICE_VERSION
       );
 
       audit(req, {
@@ -316,6 +381,21 @@ v1.post('/patients/:id/health-concerns', authenticate, (req, res) => {
         ref: p.patient_id
       });
     })();
+
+    await consentOutbox.processPending(db);
+
+    const pending = db.prepare(`
+      SELECT consent_id
+      FROM cross_platform_consent_outbox
+      WHERE patient_id = ?
+    `).get(p.patient_id);
+
+    if (pending) {
+      return res.status(202).json({
+        pending: true,
+        message: 'Shared consent synchronization pending.'
+      });
+    }
 
     res.json({
       granted: crossConsent.hasConsent(db, p.patient_id),

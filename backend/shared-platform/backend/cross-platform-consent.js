@@ -5,7 +5,7 @@ const NOTICE_VERSION = 'v1';
 
 function getActiveConsent(db, patientId) {
     const consent = db.prepare(`
-        SELECT consent_id, consent_status, withdrawn_at, notice_version
+        SELECT consent_id, consent_status, withdrawn_at, notice_version, captured_at
         FROM consent_records
         WHERE subject_profile_id = ?
         AND purpose = ?
