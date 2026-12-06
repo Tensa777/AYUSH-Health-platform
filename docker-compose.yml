@@ -4,8 +4,8 @@ services:
       context: .
       dockerfile: Dockerfile
 
+    image: ayurveda-service:latest
     container_name: ayurveda-app
-
     restart: unless-stopped
     init: true
 
@@ -13,15 +13,17 @@ services:
       - .env
 
     environment:
-      DATA_ROOT: /home/ubuntu/AYUSH_SHARED_DATA
+      DATA_ROOT: /app/data
       PORT_BASE: 5100
       SERVICE_HOST: 127.0.0.1
 
     volumes:
-      - ./:/app
-      - /home/ubuntu/AYUSH_SHARED_DATA:/home/ubuntu/AYUSH_SHARED_DATA
+      - ayurveda_data:/app/data
 
     ports:
       - "127.0.0.1:5171:5171"
 
     stop_grace_period: 30s
+
+volumes:
+  ayurveda_data:
