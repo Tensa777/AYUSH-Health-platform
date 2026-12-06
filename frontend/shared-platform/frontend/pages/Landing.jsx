@@ -35,6 +35,26 @@ export default function Landing() {
   const [linkConsent, setLinkConsent] = useState(false);
   useEffect(() => { const id = setTimeout(warmFace, 600); return () => clearTimeout(id); }, []); // load the face models while the person types the number
   const [busy, setBusy] = useState(false);
+  const [waBusy, setWaBusy] = useState(false);
+  const [waError, setWaError] = useState('');
+
+  async function openWhatsApp() {
+    setWaBusy(true);
+    setWaError('');
+    try {
+      const response = await platform.get('/whatsapp/contact');
+      const url = response.data?.url;
+      if (!url || !/^https:\/\/wa\.me\/\d+$/.test(url)) {
+        throw new Error('Invalid WhatsApp contact link.');
+      }
+      window.location.assign(url);
+    } catch (error) {
+      setWaError(error.response?.data?.message || 'Unable to open WhatsApp right now.');
+    } finally {
+      setWaBusy(false);
+    }
+  }
+
 
   const fail = (err) => { const c = err.response?.status; setMsg(c && c < 500 ? t(err.response.data?.message || 'Please check the details.') : t('Could not reach the server. Retry in a moment.')); };
   const reset = () => { setInfo(null); setUseOtp(false); setOtp(''); setFaceToken(''); setMsg(''); setAddFace(null); setCrossPlatformMatch(null); setLinkConsent(false); };
@@ -111,6 +131,16 @@ export default function Landing() {
           <Field field={{ name: 'mobile', label: 'Mobile number', digits: 10 }} value={mobile} onChange={(n, v) => { setMobile(onlyDigits(v, 10)); setMsg(''); }} />
           <button type="submit" disabled={busy}>{busy ? t('Please wait...') : t('Continue')}</button>
         </form>
+      )}
+
+      {role === 'patient' && !info && (
+        <div style={{ margin: '16px 0' }}>
+          <button type="button" onClick={openWhatsApp} disabled={waBusy}
+            style={{ background: '#25D366', color: '#fff' }}>
+            {waBusy ? 'Opening WhatsApp...' : '💬 Chat with us on WhatsApp'}
+          </button>
+          {waError && <p className="muted" role="alert">{waError}</p>}
+        </div>
       )}
 
       {info && !hasAccount && !crossPlatformMatch && (

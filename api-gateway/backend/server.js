@@ -80,7 +80,7 @@ add(['POST'], /^\/translate$/, 'integrations', 'user');
 add(['POST'], /^\/voice\/transcribe$/, 'integrations', 'user');
 add(['GET'], /^\/external-healthcare\/status$/, 'integrations', 'user');
 add(ANY, /^\/notifications(\/.*)?$/, 'integrations', 'user');
-add(['GET'], /^\/whatsapp\/contact$/, 'whatsapp', 'user', (p) => p.replace(/^\/whatsapp/, '') || '/');
+add(['GET'], /^\/whatsapp\/contact$/, 'whatsapp', 'public', (p) => p.replace(/^\/whatsapp/, '') || '/');
 
 const proxies = {};
 const proxyFor = (service) => proxies[service] || (proxies[service] = createProxyMiddleware({

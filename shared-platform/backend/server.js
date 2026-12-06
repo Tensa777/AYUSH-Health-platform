@@ -25,6 +25,7 @@ require('./routes-internal')(internal, c);
 
 if (process.env.SEED_DEMO !== '0') require('./seed')();
 
+app.use('/cross-platform', require('./cross-platform-identity')(c.db));
 app.use('/cross-platform', require('./cross-platform-api')(c.db));
 app.use('/internal', internal);
 app.use('/', v1);
