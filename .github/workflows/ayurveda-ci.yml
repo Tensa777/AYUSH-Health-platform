@@ -42,3 +42,21 @@ jobs:
 
       - name: Build Docker image
         run: docker build -t ayurveda-service:ci .
+
+      - name: Test Docker microservices
+        run: |
+          echo "AYUSH_SECRET=$(openssl rand -hex 32)" > .env
+          docker tag ayurveda-service:ci ayurveda-service:latest
+          docker compose config --quiet
+          docker compose up -d --no-build --wait --wait-timeout 180
+          curl -fsS --retry 10 --retry-all-errors http://127.0.0.1:5271/health
+
+      - name: Docker diagnostics
+        if: always()
+        run: |
+          docker compose ps -a
+          docker compose logs --tail=50
+
+      - name: Cleanup
+        if: always()
+        run: docker compose down -v
