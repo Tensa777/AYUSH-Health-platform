@@ -21,9 +21,7 @@ export default function PatientShell() {
           <NavLink key={p} to={`/patient/${p}`} className={({ isActive }) => `pill${isActive ? ' on' : ''}`}>{t(l)}{p==='uploads'&&unread>0?` (${unread})`:''}</NavLink>
         ))}
       </nav>
-      <div className="container">
-        <Outlet />
-      </div>
+      <div className="container"><Outlet /></div>
     </>
   );
 }

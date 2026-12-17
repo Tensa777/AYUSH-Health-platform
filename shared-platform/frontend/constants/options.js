@@ -9,9 +9,9 @@ export const SARA_OPTIONS = ['Pravara', 'Madhyama', 'Avara'];
 export const THERAPY_OPTIONS = [
   'Snehana', 'Swedana', 'Vamana', 'Virechana', 'Basti', 'Nasya', 'Raktamokshana', 'Other',
 ];
-export const SYSTEMS = ['Ayurveda'];
+export const SYSTEMS = ['Unani'];
 export const FACILITY_TYPES = ['Clinic', 'Hospital', 'Wellness Centre', 'AYUSH Centre'];
-export const COUNCILS = ['National Commission for Indian System of Medicine (NCISM)', 'State Ayurveda Council'];
+export const COUNCILS = ['National Commission for Indian System of Medicine (NCISM)', 'State Unani Council'];
 export const ADMIN_TYPES = ['Super Admin', 'Doctor Verification Admin', 'Facility Verification Admin', 'Patient Support Admin', 'Auditor'];
 export const GENDERS = ['Female', 'Male', 'Non-binary', 'Prefer not to say', 'Other'];
 export const OWNERSHIP_TYPES = ['Government', 'Private', 'Trust', 'Society', 'Other'];

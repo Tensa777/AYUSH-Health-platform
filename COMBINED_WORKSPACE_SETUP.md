@@ -1,36 +1,69 @@
-# AYUSH Combined Workspace — deployment notes
+# AYUSH Combined Workspace — Unani integration
 
-## Shared local development topology
+Unani is a third independent AYUSH application connected to the same shared patient-data infrastructure used by Ayurveda and Yoga. It must NOT start a second Shared Platform, Common Clinical, Longitudinal Record Service, Integrations service or Event Bus.
 
-This workspace uses one central shared infrastructure stack from the Ayurveda project and a separate Yoga domain service + Yoga API gateway. This avoids launching two copies of Shared Platform, Common Clinical, Longitudinal, Integrations and Event Bus against the same SQLite files.
-
-### Folder layout
+## Required folder layout (Windows)
 
 ```text
 AYUSH-WORKSPACE/
   AYUSH-AYURVEDA/AYUSH-DIGITAL-HEALTH-PLATFORM/
   AYUSH-YOGA/AYUSH-DIGITAL-HEALTH-PLATFORM/
+  AYUSH-UNANI/AYUSH-UNANI-FOUR-SERVICES-FINAL/
   AYUSH_SHARED_DATA/
 ```
 
-### Setup (Windows)
+The Unani project folder may have a different name; keep it at the same directory depth as the Ayurveda and Yoga project folders.
 
-1. Extract the Ayurveda ZIP under `AYUSH-AYURVEDA` and Yoga ZIP under `AYUSH-YOGA`.
-2. In each project folder run `copy .env.example .env`.
-3. Keep Ayurveda `PORT_BASE=5100` and `DATA_ROOT=../../AYUSH_SHARED_DATA`.
-4. Keep Yoga `PORT_BASE=5200` and `DATA_ROOT=../../AYUSH_SHARED_DATA`. Its `.env.example` maps the shared service URLs to Ayurveda's ports.
-5. Install dependencies in both project folders using `npm install`.
-6. Start Ayurveda first (`npm run dev`). Start Yoga second (`npm run dev`).
+## One-time setup
 
-Ayurveda owns the shared service processes. Yoga starts only its own domain service and API gateway. Stop both terminal processes with Ctrl+C.
+1. Extract Ayurveda, Yoga and Unani as sibling project folders using the layout above.
+2. In each project folder, run `npm install`.
+3. Copy `.env.example` to `.env` in all three projects (Windows: `copy .env.example .env`).
+4. Keep the same `DATA_ROOT=../../AYUSH_SHARED_DATA` in all three `.env` files.
+5. Keep the same `AYUSH_SECRET` in all three projects. Recommended for local setup: leave it blank in all three so each resolves the same `AYUSH_SHARED_DATA/ayush.secret`. Do not set different secrets.
+6. Keep the service port bases: Ayurveda `5100`, Yoga `5200`, Unani `5300`.
+7. Unani `.env` must point to the Ayurveda-hosted shared services:
+   - `PLATFORM_URL=http://127.0.0.1:5101`
+   - `CLINICAL_URL=http://127.0.0.1:5107`
+   - `LONGITUDINAL_URL=http://127.0.0.1:5108`
+   - `INTEGRATIONS_URL=http://127.0.0.1:5109`
+   - `BUS_URL=http://127.0.0.1:5110`
 
-## Important scope and safety notes
+## Startup order
 
-- The shared database directory must be identical in both `.env` files. Do not run a second copy of shared services against the same SQLite files.
-- The OTP-unlimited setting is for local demonstration only. Never expose it to the public internet.
-- AI summaries are informational and must not diagnose conditions or prescribe treatment. A qualified practitioner must review clinical decisions.
-- This packaging update fixes the local shared-service startup topology. It does not mean every proposed product feature (appointments, trackers, reports, AI assistant, reminders) has been fully implemented or clinically validated. Those require feature-by-feature implementation and acceptance testing.
+Open three terminals:
+
+1. Ayurveda: `npm run dev` — starts the shared platform, common clinical, longitudinal, integrations, event bus, Ayurveda service, gateway and Ayurveda frontend.
+2. Yoga: `npm run dev` — starts only Yoga domain service, Yoga gateway and Yoga frontend.
+3. Unani: `npm run dev` — starts only Unani domain service, Unani gateway and Unani frontend.
+
+Open:
+- Ayurveda: `http://localhost:5171`
+- Yoga: `http://localhost:5172`
+- Unani: `http://localhost:5173`
+
+Do not start Unani before Ayurveda's shared services are healthy. Do not run duplicate shared infrastructure from Yoga or Unani.
+
+## What is shared
+
+- One patient identity / Health ID registry.
+- One Shared Platform account, role, consent and access-control database.
+- One Common Clinical database for encounters, appointments, prescriptions, uploads and clinical records.
+- One Longitudinal Record Service and patient timeline.
+- One Event Bus, allowing Unani clinical events to reach the shared longitudinal service.
+- One integrations service for OCR, voice and translation.
+- Separate domain databases: Ayurveda, Yoga and Unani assessments remain in their own domain database.
+
+Cross-system access is consent-aware. A patient's Unani records are not automatically visible to every doctor: the patient must grant the relevant system-specific consent and the doctor must pass the shared access checks. Shared patient identity does not mean unrestricted clinical-data access.
+
+## Data safety
+
+- The shared `AYUSH_SHARED_DATA` directory must be identical in all three `.env` files.
+- Never run multiple copies of Shared Platform / Common Clinical / Longitudinal / Event Bus against the same SQLite files.
+- Existing databases are never overwritten by `npm run prepare:data`.
+- Back up `AYUSH_SHARED_DATA` before changing database or deployment configuration.
+- OTP demo settings are for local development only; use secure production configuration before internet exposure.
 
 ## Verification
 
-Run `npm run check` in each project. Then run `npm run health` after startup. Verify the gateway health endpoints at `http://127.0.0.1:5100/health` (Ayurveda) and `http://127.0.0.1:5200/health` (Yoga).
+Run `npm run check` and `npm test` in the Unani project. Start Ayurveda first, then Yoga and Unani. Run `npm run health` in Unani and check `http://127.0.0.1:5300/v1/health`. Its health response should show the Unani service and all shared Ayurveda-hosted services as healthy.

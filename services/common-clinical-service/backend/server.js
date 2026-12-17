@@ -50,14 +50,14 @@ CREATE TABLE IF NOT EXISTS patient_records (
   patient_id TEXT NOT NULL,
   prescription_id TEXT REFERENCES prescriptions(prescription_id),
   document_type TEXT, file_name TEXT, ayush_system TEXT,
-  problem TEXT, diagnosis TEXT, prakriti TEXT, saved_at TEXT NOT NULL
+  problem TEXT, diagnosis TEXT, prakriti TEXT, mizaj TEXT, saved_at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS patient_uploads (
   upload_id INTEGER PRIMARY KEY AUTOINCREMENT,
   patient_id TEXT NOT NULL,
   file_name TEXT, mime_type TEXT, size INTEGER CHECK (size IS NULL OR size >= 0),
   document_reference TEXT, uploaded_at TEXT NOT NULL,
-  ayush_system TEXT NOT NULL DEFAULT 'Ayurveda'
+  ayush_system TEXT NOT NULL DEFAULT 'Unani'
 );
 CREATE INDEX IF NOT EXISTS ix_enc_patient ON encounters(patient_id);
 CREATE INDEX IF NOT EXISTS ix_rx_patient ON prescriptions(patient_id);
@@ -91,7 +91,7 @@ CREATE TABLE IF NOT EXISTS appointments (
   patient_health_id TEXT,
   patient_name TEXT,
   doctor_reference_id TEXT NOT NULL,
-  ayush_system TEXT NOT NULL CHECK (ayush_system IN ('Ayurveda','Yoga & Naturopathy')),
+  ayush_system TEXT NOT NULL CHECK (ayush_system IN ('Unani','Ayurveda','Yoga & Naturopathy','Siddha','Homoeopathy')),
   scheduled_at TEXT NOT NULL,
   duration_minutes INTEGER NOT NULL DEFAULT 30 CHECK (duration_minutes BETWEEN 10 AND 180),
   consultation_mode TEXT NOT NULL DEFAULT 'In-person' CHECK (consultation_mode IN ('In-person','Video','Audio','Chat')),
@@ -105,7 +105,8 @@ CREATE INDEX IF NOT EXISTS ix_appointments_patient ON appointments(patient_id, s
 CREATE INDEX IF NOT EXISTS ix_appointments_doctor ON appointments(doctor_reference_id, scheduled_at);
 `);
 
-try { db.exec("ALTER TABLE patient_uploads ADD COLUMN ayush_system TEXT NOT NULL DEFAULT 'Ayurveda'"); } catch (e) { /* column already exists */ }
+try { db.exec("ALTER TABLE patient_uploads ADD COLUMN ayush_system TEXT NOT NULL DEFAULT 'Unani'"); } catch (e) { /* column already exists */ }
+try { db.exec('ALTER TABLE patient_records ADD COLUMN mizaj TEXT'); } catch (e) { /* column already exists */ }
 
 // Seed version 1 for prescriptions created before version history was introduced.
 for (const r of db.prepare(`SELECT r.record_id, r.prescription_id, r.problem, r.diagnosis, r.ayush_system, r.document_type,
@@ -113,7 +114,7 @@ for (const r of db.prepare(`SELECT r.record_id, r.prescription_id, r.problem, r.
   FROM patient_records r JOIN prescriptions p ON p.prescription_id=r.prescription_id
   WHERE NOT EXISTS (SELECT 1 FROM prescription_versions v WHERE v.record_id=r.record_id)`).all()) {
   const snapshot = { problem:r.problem || '', diagnosis:r.diagnosis || '', advice:r.instructions || '',
-    medicines: JSON.parse(r.prescription_details || '[]'), system:r.ayush_system || 'Ayurveda', documentType:r.document_type };
+    medicines: JSON.parse(r.prescription_details || '[]'), system:r.ayush_system || 'Unani', documentType:r.document_type };
   db.prepare('INSERT INTO prescription_versions (record_id,prescription_id,version_number,snapshot_json,doctor_id,doctor_name,updated_at) VALUES (?,?,?,?,?,?,?)')
     .run(r.record_id,r.prescription_id,1,JSON.stringify(snapshot),r.doctor_reference_id || null,r.doctor_reference_id || 'Existing record',r.issued_at || now());
 }
@@ -147,13 +148,13 @@ function createRecord(patientId, healthId, b) {
   const enc = ensurePrimary(patientId, healthId);
   const t = b.date ? `${b.date}T00:00:00.000Z` : now(); const rx = uuid();
   const meds = Array.isArray(b.medicines) ? b.medicines : Array.isArray(b.meds) ? b.meds : [];
-  const system = SYSTEM_NAMES.includes(b.system) ? b.system : 'Ayurveda';
+  const system = SYSTEM_NAMES.includes(b.system) ? b.system : 'Unani';
   const r = db.transaction(() => {
     db.prepare(`INSERT INTO prescriptions (prescription_id,encounter_id,patient_id,doctor_reference_id,prescription_details,instructions,issued_at) VALUES (?,?,?,?,?,?,?)`)
       .run(rx, enc.encounter_id, patientId, b.doctorId || null, JSON.stringify(meds), b.advice || '', t);
-    const rec = db.prepare(`INSERT INTO patient_records (patient_id,prescription_id,document_type,file_name,ayush_system,problem,diagnosis,prakriti,saved_at) VALUES (?,?,?,?,?,?,?,?,?)`)
-      .run(patientId, rx, b.documentType || b.docType || null, b.fileName || null, system, b.problem || '', b.diagnosis || '', b.prakriti || '', t);
-    const snapshot = { problem: b.problem || '', diagnosis: b.diagnosis || '', advice: b.advice || '', medicines: meds, system, documentType: b.documentType || b.docType || null };
+    const rec = db.prepare(`INSERT INTO patient_records (patient_id,prescription_id,document_type,file_name,ayush_system,problem,diagnosis,prakriti,mizaj,saved_at) VALUES (?,?,?,?,?,?,?,?,?,?)`)
+      .run(patientId, rx, b.documentType || b.docType || null, b.fileName || null, system, b.problem || '', b.diagnosis || '', b.prakriti || '', b.mizaj || '', t);
+    const snapshot = { problem: b.problem || '', diagnosis: b.diagnosis || '', mizaj: b.mizaj || '', advice: b.advice || '', medicines: meds, system, documentType: b.documentType || b.docType || null };
     db.prepare('INSERT INTO prescription_versions (record_id,prescription_id,version_number,snapshot_json,doctor_id,doctor_name,updated_at) VALUES (?,?,?,?,?,?,?)')
       .run(rec.lastInsertRowid, rx, 1, JSON.stringify(snapshot), b.doctorId || null, b.doctorName || null, t);
     return rec;
@@ -163,14 +164,14 @@ function createRecord(patientId, healthId, b) {
   return recordId;
 }
 function recordsOf(patientId) {
-  return db.prepare(`SELECT r.record_id, r.saved_at, r.document_type, r.file_name, r.ayush_system, r.problem, r.diagnosis, r.prakriti, x.prescription_details, x.instructions
+  return db.prepare(`SELECT r.record_id, r.saved_at, r.document_type, r.file_name, r.ayush_system, r.problem, r.diagnosis, r.prakriti, r.mizaj, x.prescription_details, x.instructions
     FROM patient_records r LEFT JOIN prescriptions x ON x.prescription_id = r.prescription_id WHERE r.patient_id = ? ORDER BY r.record_id`).all(patientId).map((r) => ({
-    recordId: `R-${r.record_id}`, id: r.record_id, savedAt: r.saved_at, documentType: r.document_type, fileName: r.file_name, system: r.ayush_system, problem: r.problem, diagnosis: r.diagnosis, prakriti: r.prakriti,
+    recordId: `R-${r.record_id}`, id: r.record_id, savedAt: r.saved_at, documentType: r.document_type, fileName: r.file_name, system: r.ayush_system, problem: r.problem, diagnosis: r.diagnosis, prakriti: r.prakriti, mizaj: r.mizaj,
     medicines: JSON.parse(r.prescription_details || '[]'), advice: r.instructions || '',
   }));
 }
 const uploadsOf = (patientId) => db.prepare('SELECT * FROM patient_uploads WHERE patient_id = ? ORDER BY upload_id').all(patientId)
-  .map((u) => ({ uploadId: `U-${u.upload_id}`, id: u.upload_id, fileName: u.file_name, documentType: u.mime_type, size: u.size, system: u.ayush_system || 'Ayurveda', uploadedAt: u.uploaded_at, savedAt: u.uploaded_at }));
+  .map((u) => ({ uploadId: `U-${u.upload_id}`, id: u.upload_id, fileName: u.file_name, documentType: u.mime_type, size: u.size, system: u.ayush_system || 'Unani', uploadedAt: u.uploaded_at, savedAt: u.uploaded_at }));
 const purge = (patientId) => db.transaction(() => {
   for (const f of db.prepare('SELECT document_reference r FROM patient_uploads WHERE patient_id = ?').all(patientId)) { try { fs.unlinkSync(path.join(STORAGE_DIR, path.basename(f.r))); } catch (e) { /* already gone */ } }
   db.prepare('DELETE FROM patient_notifications WHERE patient_id = ?').run(patientId);
@@ -267,17 +268,6 @@ app.post('/appointments', authenticate, async (req, res) => {
   db.prepare(`INSERT INTO appointments (appointment_id,patient_id,patient_health_id,patient_name,doctor_reference_id,ayush_system,scheduled_at,duration_minutes,consultation_mode,reason,status,created_by_role,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,'Booked',?,?,?)`)
     .run(id, a.patient.patientId, a.patient.healthId || null, a.patient.name || a.patient.fullName || null, doctor, b.system, slot, duration, b.mode || 'In-person', str(b.reason), req.user.role, t, t);
   audit(req, { action: 'APPOINTMENT_BOOKED', type: 'appointment', ref: id, reason: b.system });
-  if (
-    process.env.SUPABASE_DEMO_SYNC === 'true' &&
-    process.env.SUPABASE_DEMO_PATIENT_ID &&
-    req.user.role === 'patient' &&
-    req.user.profileId === process.env.SUPABASE_DEMO_PATIENT_ID &&
-    a.patient.patientId === process.env.SUPABASE_DEMO_PATIENT_ID
-  ) {
-    const { saveDemoAppointment } = require('../../../postgres/demo-appointment');
-    void saveDemoAppointment();
-  }
-
   res.status(201).json(appointmentView(db.prepare('SELECT * FROM appointments WHERE appointment_id=?').get(id)));
 });
 
@@ -335,19 +325,18 @@ app.post('/records/extract', authenticate, mem.single('file'), async (req, res) 
   if (!r.ok) return res.status(r.status === 503 ? 503 : 500).json({ message: r.status === 503 ? 'The document reader is not available right now.' : 'Could not read the file.' });
   const ex = r.data.ex; const raw = r.data.raw || '';
   const ai = ex._engine === 'AI vision';
-  const prak = ['vata', 'pitta', 'kapha'].filter((x) => new RegExp(`\\b${x}\\b`, 'i').test((ex.findings && ex.findings.Prakriti) || raw)).map((x) => x[0].toUpperCase() + x.slice(1)).join('-');
-  const sys = ex.system === 'ayurveda' ? 'Ayurveda' : 'Ayurveda';
+  const sys = ex.system === 'unani' ? 'Unani' : 'Unani';
   let note = ai ? '' : 'Read with the offline English OCR reader. Handwriting and Hindi may be missed. AI vision is not configured on this server; add ANTHROPIC_API_KEY to .env to enable it. Please verify every field before saving.';
   if (!ai && ex._note && /PDF/.test(ex._note)) note = ex._note;
   res.json({
-    documentType: (req.body && req.body.documentType) || 'Prescription', system: sys, problem: ex.complaint || '', diagnosis: ex.diagnosis || '', prakriti: prak,
+    documentType: (req.body && req.body.documentType) || 'Prescription', system: sys, problem: ex.complaint || '', diagnosis: ex.diagnosis || '', prakriti: '', mizaj: (ex.findings && ex.findings.Mizaj) || '',
     medicines: (ex.medicines || []).map((m) => ({ name: m.name || '', dose: m.dose || '', timing: m.freq || (m.extra && m.extra.Kala) || '', duration: m.duration || '' })), advice: ex.advice || '', readWithAi: ai, note,
   });
 });
 
 app.post('/records', authenticate, async (req, res) => {
   const b = req.body || {};
-  const system = SYSTEM_NAMES.includes(b.system) ? b.system : 'Ayurveda';
+  const system = SYSTEM_NAMES.includes(b.system) ? b.system : 'Unani';
   const a = await guard(req, res, resolveRef(b.healthId), system, 'write'); if (!a) return;
   const key = req.get('Idempotency-Key'); const prev = ix.get(key, 'records');
   if (prev) return res.status(prev.status).json(JSON.parse(prev.response));
@@ -369,7 +358,7 @@ app.patch('/records/:recordId', authenticate, async (req, res) => {
   const row = db.prepare(`SELECT r.*, p.prescription_id, p.prescription_details, p.instructions, p.doctor_reference_id
     FROM patient_records r JOIN prescriptions p ON p.prescription_id=r.prescription_id WHERE r.record_id=?`).get(n);
   if (!row) return res.status(404).json({ message: 'Prescription record not found.' });
-  const a = await guard(req, res, row.patient_id, row.ayush_system || 'Ayurveda', 'write'); if (!a) return;
+  const a = await guard(req, res, row.patient_id, row.ayush_system || 'Unani', 'write'); if (!a) return;
   const b = req.body || {};
   const medicines = Array.isArray(b.medicines) ? b.medicines.filter(m => m && String(m.name || '').trim()).map(m => ({
     name: str(m.name), dose: str(m.dose), timing: str(m.timing), duration: str(m.duration)
@@ -378,7 +367,7 @@ app.patch('/records/:recordId', authenticate, async (req, res) => {
   const t = now();
   const current = db.prepare('SELECT COALESCE(MAX(version_number),0) n FROM prescription_versions WHERE record_id=?').get(n).n;
   const version = current + 1;
-  const snapshot = { problem: str(b.problem), diagnosis: str(b.diagnosis), advice: str(b.advice), medicines, system: row.ayush_system || 'Ayurveda', documentType: row.document_type };
+  const snapshot = { problem: str(b.problem), diagnosis: str(b.diagnosis), mizaj: row.mizaj || '', advice: str(b.advice), medicines, system: row.ayush_system || 'Unani', documentType: row.document_type };
   db.transaction(() => {
     db.prepare('UPDATE prescriptions SET prescription_details=?, instructions=?, doctor_reference_id=?, issued_at=? WHERE prescription_id=?')
       .run(JSON.stringify(medicines), snapshot.advice, req.user.code, t, row.prescription_id);
@@ -387,7 +376,7 @@ app.patch('/records/:recordId', authenticate, async (req, res) => {
     db.prepare('INSERT INTO prescription_versions (record_id,prescription_id,version_number,snapshot_json,doctor_id,doctor_name,updated_at) VALUES (?,?,?,?,?,?,?)')
       .run(n, row.prescription_id, version, JSON.stringify(snapshot), req.user.code, req.user.name || req.user.code, t);
     db.prepare('INSERT INTO patient_notifications (patient_id,notification_type,title,message,record_id,created_at) VALUES (?,?,?,?,?,?)')
-      .run(row.patient_id, 'PRESCRIPTION_UPDATED', 'Prescription updated', `Your Ayurveda prescription was updated by ${req.user.name || req.user.code}. Version ${version} is available.`, n, t);
+      .run(row.patient_id, 'PRESCRIPTION_UPDATED', 'Prescription updated', `Your Unani prescription was updated by ${req.user.name || req.user.code}. Version ${version} is available.`, n, t);
   })();
   audit(req, { action: 'PRESCRIPTION_UPDATED', type: 'record', ref: `R-${n}`, reason: `version ${version}` });
   res.json({ recordId: `R-${n}`, version, updatedAt: t, doctorId: req.user.code, doctorName: req.user.name || req.user.code });
@@ -397,7 +386,7 @@ app.get('/records/:recordId/versions', authenticate, async (req, res) => {
   const n = Number(String(req.params.recordId).replace(/^R-/, ''));
   const row = db.prepare('SELECT patient_id, ayush_system FROM patient_records WHERE record_id=?').get(n);
   if (!row) return res.status(404).json({ message: 'Record not found.' });
-  const a = await guard(req, res, row.patient_id, row.ayush_system || 'Ayurveda', 'read'); if (!a) return;
+  const a = await guard(req, res, row.patient_id, row.ayush_system || 'Unani', 'read'); if (!a) return;
   const versions = db.prepare('SELECT version_number, snapshot_json, doctor_id, doctor_name, updated_at FROM prescription_versions WHERE record_id=? ORDER BY version_number DESC').all(n)
     .map(v => ({ version: v.version_number, ...JSON.parse(v.snapshot_json), doctorId: v.doctor_id, doctorName: v.doctor_name, updatedAt: v.updated_at }));
   res.json({ versions });
@@ -422,7 +411,7 @@ app.get('/uploads/:uploadId/file', authenticate, async (req, res) => {
   const id = Number(req.params.uploadId);
   const row = db.prepare('SELECT * FROM patient_uploads WHERE upload_id=?').get(id);
   if (!row) return res.status(404).json({ message: 'Uploaded report not found.' });
-  const a = await guard(req, res, row.patient_id, row.ayush_system || 'Ayurveda', 'read'); if (!a) return;
+  const a = await guard(req, res, row.patient_id, row.ayush_system || 'Unani', 'read'); if (!a) return;
   const file = path.resolve(STORAGE_DIR, path.basename(row.document_reference || ''));
   if (!file.startsWith(STORAGE_DIR + path.sep) || !fs.existsSync(file)) return res.status(404).json({ message: 'Original file is unavailable.' });
   res.setHeader('Content-Type', row.mime_type || 'application/octet-stream');
@@ -432,10 +421,11 @@ app.get('/uploads/:uploadId/file', authenticate, async (req, res) => {
 
 app.post('/patients/:id/prescriptions', authenticate, disk.single('file'), async (req, res) => {
   const drop = () => { if (req.file) fs.unlink(req.file.path, () => {}); };
-  const a = await guard(req, res, resolveRef(req.params.id), null, 'write'); if (!a) return drop();
+  const system = SYSTEM_NAMES.includes(req.body?.system) ? req.body.system : 'Unani';
+  const a = await guard(req, res, resolveRef(req.params.id), system, 'write'); if (!a) return drop();
   if (!req.file) return res.status(400).json({ message: 'No file received.' });
-  const r = db.prepare('INSERT INTO patient_uploads (patient_id,file_name,mime_type,size,document_reference,uploaded_at) VALUES (?,?,?,?,?,?)')
-    .run(a.patient.patientId, req.file.originalname, req.file.mimetype, req.file.size, req.file.filename, now());
+  const r = db.prepare('INSERT INTO patient_uploads (patient_id,file_name,mime_type,size,document_reference,uploaded_at,ayush_system) VALUES (?,?,?,?,?,?,?)')
+    .run(a.patient.patientId, req.file.originalname, req.file.mimetype, req.file.size, req.file.filename, now(), system);
   res.status(201).json({ uploadId: `U-${r.lastInsertRowid}`, fileName: req.file.originalname });
 });
 
@@ -466,7 +456,7 @@ internal.post('/uploads', (req, res) => {
   if (!patientId || !EXT[mime] || !base64) return res.status(400).json({ message: 'patientId, mime and base64 are required.' });
   const buf = Buffer.from(base64, 'base64'); const file = `${uuid()}${EXT[mime]}`;
   fs.writeFileSync(path.join(STORAGE_DIR, file), buf);
-  const r = db.prepare('INSERT INTO patient_uploads (patient_id,file_name,mime_type,size,document_reference,uploaded_at) VALUES (?,?,?,?,?,?)').run(patientId, fileName || `upload${EXT[mime]}`, mime, buf.length, file, now());
+  const r = db.prepare('INSERT INTO patient_uploads (patient_id,file_name,mime_type,size,document_reference,uploaded_at,ayush_system) VALUES (?,?,?,?,?,?,?)').run(patientId, fileName || `upload${EXT[mime]}`, mime, buf.length, file, now(), 'Unani');
   res.status(201).json({ uploadId: r.lastInsertRowid });
 });
 internal.get('/patients/:pid/uploads/count', (req, res) => res.json({ n: db.prepare('SELECT COUNT(*) n FROM patient_uploads WHERE patient_id = ?').get(req.params.pid).n }));

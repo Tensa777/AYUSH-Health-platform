@@ -7,7 +7,7 @@ import { formatIST } from '../utils/time';
 import { useLang } from '../i18n';
 
 // Generic form: validation, autosave/resume, save confirmation,
-// API failure + retry, access-denied. Reused by every Ayurveda screen.
+// API failure + retry, access-denied. Reused by the Unani clinical forms.
 export default function FormPage({ title, endpoint, fields, requiredRole, prefill, api = client }) {
   const { t } = useLang();
   const { id } = useParams();

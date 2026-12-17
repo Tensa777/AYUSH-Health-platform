@@ -1,16 +1,12 @@
-// Essential processes required by the Ayurveda-only deployment.
+// Combined AYUSH workspace topology:
+// Ayurveda owns the one shared infrastructure stack (platform, clinical, longitudinal,
+// integrations and event bus). Unani runs only its own domain service and gateway.
 const path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 module.exports = {
   ROOT,
   PROCESSES: [
-    ['bus', 'event-bus/backend/server.js'],
-    ['platform', 'shared-platform/backend/server.js'],
-    ['clinical', 'services/common-clinical-service/backend/server.js'],
-    ['ayurveda', 'services/ayurveda-service/backend/server.js'],
-    ['longitudinal', 'longitudinal-record-service/backend/server.js'],
-    ['integrations', 'integrations/backend/server.js'],
-    ['whatsapp', 'whatsapp/backend/server.js'],
+    ['unani', 'services/unani-service/backend/server.js'],
     ['gateway', 'api-gateway/backend/server.js'],
   ],
 };

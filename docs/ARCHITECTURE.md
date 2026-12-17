@@ -1,45 +1,35 @@
-# Ayurveda-only architecture
+# Unani System Architecture — Shared AYUSH Deployment
 
-## Services and ownership
+Unani is an independent domain application connected to the existing Ayurveda-hosted shared AYUSH infrastructure. Ayurveda runs the single Shared Platform, Common Clinical, Longitudinal Record Service, Integrations service and Event Bus. Yoga and Unani each run only their own domain service and API Gateway/frontend.
 
-| Service | Port | Responsibility |
-|---|---:|---|
-| API Gateway | 5000 | Browser entry point, routing, authentication checks and health aggregation |
-| Shared Platform | 5001 | Patient/doctor/clinic registration, login, OTP, face verification, identity, consent and audit |
-| Ayurveda Service | 5002 | Ayurveda-specific assessment forms, versioned consultation data and assessment summaries |
-| Common Clinical | 5007 | Patient encounters, prescription records and uploaded documents |
-| Longitudinal Records | 5008 | Patient timeline and summary read model |
-| Integrations | 5009 | OCR, voice and translation |
-| Event Bus | 5010 | Internal event delivery between services |
+## Doctor panel modules
+1. Case Taking (Ahwal)
+2. Mizaj Assessment
+3. Diagnosis (Tashkhees)
+4. Treatment (Ilaj)
+5. Follow-up
+6. Common Clinical
+7. Medicines (Prescription)
 
-The only AYUSH domain service included in this deployment is Ayurveda. The other AYUSH domain services and frontends are not present.
+## Data ownership
+- Shared Platform (hosted by Ayurveda): one patient identity/Health ID, accounts, roles, patient profile, consent, access control and administration.
+- Unani Service: versioned Ahwal, Mizaj, Tashkhees, Ilaj and follow-up submissions in `AYUSH_SHARED_DATA/unani-service/unani.db`.
+- Common Clinical (hosted by Ayurveda): shared encounters, appointments, clinical records, prescriptions/medicines and uploaded documents.
+- Longitudinal Record (hosted by Ayurveda): consent-aware patient timeline and summary across Ayurveda, Yoga and Unani.
+- Integrations (hosted by Ayurveda): OCR, voice and translation.
+- Event Bus (hosted by Ayurveda): receives Unani assessment events and distributes them to subscribed shared services.
 
-## Data flow
+## Request and data flow
+Browser -> Unani API Gateway (5300) -> Unani domain service (5302). The gateway validates the signed user token with the Shared Platform (5101). For an assessment read/write, Unani resolves the encounter from Common Clinical (5107), checks system-specific patient consent with Shared Platform, stores a new version in its own Unani database and publishes an assessment event to Event Bus (5110). The shared Longitudinal Record Service (5108) consumes the event and updates the patient's cross-system timeline. Common clinical records and patient identity are shared; domain assessment data remains separated by system.
 
-1. A patient or practitioner registers and signs in through the Shared Platform.
-2. Patient uploads and common prescription records are handled by Common Clinical.
-3. The practitioner opens an encounter and completes Ayurveda-specific forms in the Ayurveda workspace.
-4. Ayurveda form submissions are saved as versioned records in the Ayurveda service's own database (`services/ayurveda-service/database/ayurveda.db`).
-5. The Ayurveda service checks encounter ownership and patient consent through the internal service APIs, then publishes assessment events for the Longitudinal Records service.
+## Ports
+- Unani gateway: 5300
+- Unani domain service: 5302
+- Unani frontend: 5173
+- Shared Platform: 5101 (Ayurveda host)
+- Common Clinical: 5107 (Ayurveda host)
+- Longitudinal: 5108 (Ayurveda host)
+- Integrations: 5109 (Ayurveda host)
+- Event Bus: 5110 (Ayurveda host)
 
-## Run
-
-From the project root:
-
-```cmd
-npm install
-copy .env.example .env
-npm run dev
-```
-
-Open `http://localhost:5171`. The API Gateway listens on port 5000. Keep the terminal open while using the application and press Ctrl+C to stop all processes.
-
-## Health and verification
-
-```cmd
-npm run health
-npm run check
-npm test
-```
-
-`npm test` starts the required backend services and checks service health, protected Ayurveda form access, and that removed AYUSH routes return 404.
+See `COMBINED_WORKSPACE_SETUP.md` for exact folder layout, environment variables and startup order.

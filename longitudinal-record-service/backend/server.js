@@ -56,7 +56,7 @@ app.get('/patients/:id/summary', authenticate, async (req, res) => {
   const c = cl.ok ? cl.data : { consultationId: null, records: [], uploads: [] }; // clinical data missing = say so, don't fail the whole summary
   res.json({
     name: pd.data.name, healthId: pd.data.healthId, consultationId: c.consultationId, gender: pd.data.gender, dob: pd.data.dob,
-    records: c.records.filter((r) => visible(a, r.system)), uploads: (c.uploads || []).filter(u => visible(a, u.system || 'Ayurveda')),
+    records: c.records.filter((r) => visible(a, r.system)), uploads: (c.uploads || []).filter(u => visible(a, u.system || 'Unani')),
     medicalHistory: pd.data.medicalHistory, concerns: pd.data.concerns, lastExtracted: null,
     sharedWith: req.user.role === 'patient' ? pd.data.sharedWith : [], restricted: !!a.systems, clinicalAvailable: cl.ok,
   });
