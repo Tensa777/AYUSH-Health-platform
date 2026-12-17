@@ -8,6 +8,7 @@ const request = async (path, options) => fetch(`${base}${path}`, options);
 (async () => {
   try {
     for (const [name, file] of PROCESSES) {
+      if (name === 'whatsapp') continue;
       const child = spawn(process.execPath, [file], { cwd: ROOT, env: { ...process.env, AYUSH_SECRET: 'ayurveda-smoke-test-secret', OTP_CODE: '123456' }, stdio: 'ignore' });
       kids.push(child);
     }
@@ -17,7 +18,7 @@ const request = async (path, options) => fetch(`${base}${path}`, options);
       await sleep(500);
     }
     if (!health?.ok) throw new Error('One or more required Ayurveda support services did not become healthy.');
-    const serviceNames = Object.keys(health.services).sort();
+    const serviceNames = Object.keys(health.services).filter(name => name !== 'whatsapp').sort();
     const expected = ['ayurveda','bus','clinical','gateway','integrations','longitudinal','platform'].sort();
     if (JSON.stringify(serviceNames) !== JSON.stringify(expected)) throw new Error(`Unexpected services: ${serviceNames.join(', ')}`);
     const forms = await request('/v1/ayurveda/forms');

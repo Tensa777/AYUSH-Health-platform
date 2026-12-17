@@ -20,12 +20,18 @@ require('./aadhaar').installAbha(v1);
 require('./routes-registration')(v1, c, face);
 require('./routes-auth')(v1, c, face);
 require('./routes-patient')(v1, c);
+require('./cross-platform-record-routes')(v1, c);
+require('./yoga-record-routes')(v1, c);
+require('./cross-platform-doctor-routes')(v1, c);
 require('./routes-admin')(v1, c);
 require('./routes-internal')(internal, c);
 
 if (process.env.SEED_DEMO !== '0') require('./seed')();
 
 app.use('/cross-platform', require('./cross-platform-identity')(c.db));
+if (process.env.CROSS_PLATFORM_RECORD_READ_ENABLED === 'true') {
+    app.use('/cross-platform', require('./cross-platform-record-api')(c.db));
+}
 app.use('/cross-platform', require('./cross-platform-api')(c.db));
 app.use('/internal', internal);
 app.use('/', v1);
@@ -41,6 +47,13 @@ if (process.env.CROSS_PLATFORM_WORKER_ENABLED === 'true') {
     const crossPlatformDb = require('./db');
 
     const timer = setInterval(() => {
+
+        require('./cross-platform-identity-worker')
+          .processPending(crossPlatformDb)
+          .catch(() => {
+            console.error('[Identity Worker] Execution failed');
+          });
+
 
         require('./cross-platform-consent-outbox')
           .processPending(crossPlatformDb)

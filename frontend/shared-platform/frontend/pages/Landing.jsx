@@ -20,6 +20,18 @@ const HINT = {
 
 // Start screen for everyone: 1) mobile number  2) face scan  3) a NEW one-time code sent to that number  ->  signed in, details fetched.
 // (Without a camera / registered face: the one-time code alone.)
+function preserveYogaRequest() {
+  const requestId = new URLSearchParams(
+    window.location.search
+  ).get('yogaRequest');
+
+  if (/^[a-f0-9]{64}$/.test(requestId || '')) {
+    sessionStorage.setItem('ayushYogaRequest', requestId);
+  }
+}
+
+preserveYogaRequest();
+
 export default function Landing() {
   const nav = useNavigate();
   const { t } = useLang();
@@ -65,11 +77,19 @@ export default function Landing() {
     setBusy(true); setMsg('');
     try {
       const r = await platform.post('/face/status', { mobile });
-      setInfo(r.data); setUseOtp(!r.data.faceRegistered);
+      setInfo(r.data);
+      setUseOtp(false);
     } catch (err) { fail(err); } finally { setBusy(false); }
   };
 
-  const enter = (data, tokenless) => { setSession({ ...data, mobile }); nav(HOME[data.role]); return tokenless; };
+  const enter = (data, tokenless) => { setSession({ ...data, mobile }); const yogaRequest = sessionStorage.getItem('ayushYogaRequest');
+
+    if (data.role === 'patient' &&
+        /^[a-f0-9]{64}$/.test(yogaRequest || '')) {
+      nav('/patient/privacy');
+    } else {
+      nav(HOME[data.role]);
+    } return tokenless; };
 
   const faceLogin = async (cap) => {
     setMsg('');
@@ -143,11 +163,21 @@ export default function Landing() {
         </div>
       )}
 
-      {info && !hasAccount && !crossPlatformMatch && (
+      {info && !hasAccount && !crossPlatformMatch && !useOtp && (
         <div>
           <div className="banner info">{t('No {role} account for {mobile} yet.', { role: t(ROLES.find((r) => r[0] === role)[1]), mobile })}</div>
-          {role === 'patient' && <button type="button" onClick={() => { setUseOtp(true); setMsg(''); }}>{t('Continue with OTP to check existing Yoga account')}</button>}{' '}
+          {role === 'patient' && (
+            <p className="muted">
+              {t('New to Ayurveda? Create your patient account to get started.')}
+            </p>
+          )}
           <button type="button" onClick={() => nav(`/register/${{ patient: 'patient', practitioner: 'doctor', facility: 'clinic', admin: 'admin' }[role]}`, { state: { mobile } })}>{t('Create an account')}</button>{' '}
+          {role === 'patient' && (
+            <button type="button" className="secondary"
+              onClick={() => { setUseOtp(true); setMsg(''); }}>
+              {t('Already registered with Yoga? Link account')}
+            </button>
+          )}{' '}
           <button type="button" className="secondary" onClick={reset}>{t('Use another number')}</button>
         </div>
       )}

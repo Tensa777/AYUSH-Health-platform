@@ -76,6 +76,14 @@ async function registerPatient(req, res) {
       db.prepare(`INSERT INTO patient_identity_references (identity_reference_id,patient_id,abha_number,identity_document_type,masked_document_number,verification_status,consent_id)
                   VALUES (?,?,?,?,?,?,?)`).run(uuid(), pid, abha, aadhaar ? 'Aadhaar' : null, masked, 'Pending', cid);
     }
+
+    db.prepare(`
+      INSERT INTO cross_platform_identity_outbox
+      (patient_id, created_at, next_retry_at)
+      VALUES (?, ?, ?)
+      ON CONFLICT(patient_id) DO NOTHING
+    `).run(pid, t, t);
+
     audit(req, { actor: uid, action: 'CREATE', type: 'patient', ref: pid });
   })();
 
@@ -91,7 +99,7 @@ async function registerPatient(req, res) {
     process.env.SUPABASE_DEMO_MOBILE &&
     mobile === process.env.SUPABASE_DEMO_MOBILE
   ) {
-    const { saveDemoRegistration } = require('../../postgres/demo-registration');
+    const { saveDemoRegistration } = require('../../../database/postgres/demo-registration');
     void saveDemoRegistration();
   }
 

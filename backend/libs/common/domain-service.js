@@ -117,6 +117,51 @@ module.exports = function buildDomainService({ key, folder, dir, parts, strict =
   internal.post('/events', events.handler(async (e) => {
     if (e.type === EVENTS.PATIENT_DELETED) { db.prepare(`DELETE FROM ${T} WHERE patient_id = ?`).run(e.data.patientId); db.prepare(`DELETE FROM ${key}_assessments WHERE patient_id = ?`).run(e.data.patientId); }
   }));
+
+  if (key === 'ayurveda') {
+    internal.get('/patients/:pid/shared-assessments', (req, res) => {
+      res.set('Cache-Control', 'no-store');
+      if (req.service !== 'platform') return res.sendStatus(403);
+
+      const rows = db.prepare(`
+        SELECT consultation_code, part, version,
+               data, saved_by, saved_role, saved_at
+        FROM ${T}
+        WHERE patient_id = ?
+        ORDER BY saved_at DESC, id DESC
+      `).all(req.params.pid);
+
+      const assessments = rows
+        .filter(r => Object.hasOwn(partById, r.part))
+        .map(r => {
+          const def = partById[r.part];
+          const raw = JSON.parse(r.data);
+          const fields = Object.fromEntries(
+            def.fields
+              .filter(f => Object.hasOwn(raw, f.name))
+              .map(f => [f.name, raw[f.name]])
+          );
+
+          return {
+            consultationId: r.consultation_code,
+            part: r.part,
+            title: def.label,
+            version: r.version,
+            fields,
+            doctorId: r.saved_role === 'practitioner'
+              ? r.saved_by : null,
+            savedRole: r.saved_role,
+            savedAt: r.saved_at,
+            system: 'Ayurveda',
+            sourceService: 'ayurveda',
+            readOnly: true
+          };
+        });
+
+      res.json({ assessments });
+    });
+  }
+
   app.use('/internal', internal);
 
   finish(app, key);

@@ -2,9 +2,9 @@
 try { require('dotenv').config(); } catch (e) {}
 const fs = require('fs');
 const path = require('path');
-const configured = process.env.DATA_ROOT || '../../AYUSH_SHARED_DATA';
+const configured = process.env.DATA_ROOT || './data';
 const root = path.resolve(process.cwd(), configured);
-const template = path.resolve(__dirname, '..', 'shared-database-template');
+const template = path.resolve(__dirname, '..', 'database', 'shared-database-template');
 const entries = [
   ['shared-platform', 'platform.db'],
   ['common-clinical-service', 'clinical.db'],

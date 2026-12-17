@@ -1,3 +1,4 @@
+import RemoteDoctorPermissions from './RemoteDoctorPermissions';
 import { useEffect, useState } from 'react';
 import { platform } from '../../api/client';
 import { getSession } from '../../utils/session';
@@ -27,6 +28,8 @@ export default function Privacy() {
 
   return (
     <>
+<RemoteDoctorPermissions healthId={s.healthId} />
+
     <div className="card">
       <h3>Who can see my record</h3>
       <p className="muted">Only the doctors you select can open your connected Ayurveda and Yoga records. You can change this at any time.</p>

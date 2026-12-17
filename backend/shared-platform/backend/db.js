@@ -384,3 +384,21 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS ix_cross_platform_pending
   ON cross_platform_login_outbox(status, next_retry_at);
 `);
+
+
+// Durable cross-platform identity queue.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS cross_platform_identity_outbox (
+    patient_id TEXT PRIMARY KEY,
+    status TEXT NOT NULL DEFAULT 'pending'
+      CHECK(status IN ('pending','synced','cancelled','failed')),
+    attempts INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    next_retry_at TEXT NOT NULL,
+    synced_at TEXT,
+    last_error TEXT
+  );
+
+  CREATE INDEX IF NOT EXISTS ix_identity_outbox_pending
+  ON cross_platform_identity_outbox(status, next_retry_at);
+`);

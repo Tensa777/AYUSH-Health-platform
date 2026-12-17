@@ -13,19 +13,14 @@ data/
 */database/*.db*
 */*/database/*.db*
 !**/database/.gitkeep
-
 # Secrets and local environment
 .env.*
 !.env.example
 .env.backup
-
 # Dependencies, logs and runtime data
-node_modules/
-*.log
 local-data/
 backend.log
 frontend.log
-
 # Local databases and database backups
 *.db
 *.db-*
@@ -35,7 +30,6 @@ frontend.log
 postgres/*.sql
 postgres/*.dump
 whatsapp/auth/
-
 # Local backups and sensitive files
 *.bak
 *.bak-*
@@ -45,4 +39,9 @@ whatsapp/auth/
 *.key
 *.dump
 *.sql.gz
-whatsapp/
+**/whatsapp/auth/
+**/whatsapp/auth*/
+**/whatsapp/storage/
+**/ayush.secret
+
+/node_modules

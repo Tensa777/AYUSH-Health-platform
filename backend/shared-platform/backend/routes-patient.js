@@ -246,7 +246,9 @@ v1.post('/patients/:id/health-concerns', authenticate, (req, res) => {
     const p = ownPatient(req, res);
     if (!p) return;
 
-    if (p.patient_id !== process.env.CROSS_PLATFORM_TEST_PATIENT_ID ||
+    if ((p.patient_id !== process.env.CROSS_PLATFORM_TEST_PATIENT_ID &&
+         !(req.body?.serviceName === 'yoga' &&
+           req.body?.mode === 'handoff' && process.env.CROSS_PLATFORM_ALL_DEMO_PATIENTS === 'true')) ||
         Number(p.mobile_verified) !== 1 ||
         !['Active', 'Contact Verified'].includes(p.account_status)) {
       return res.status(403).json({
@@ -283,6 +285,53 @@ v1.post('/patients/:id/health-concerns', authenticate, (req, res) => {
           remote.consent_id !== latest.consent_id) {
         return res.status(403).json({
           message: 'Active synchronized consent required.'
+        });
+      }
+
+      if (service === 'yoga' && req.body?.mode === 'handoff') {
+        if (
+          process.env.CROSS_PLATFORM_AUTO_LINK_PILOT !== 'true' ||
+          req.body.approved !== true
+        ) {
+          return res.status(403).json({
+            message: 'Explicit pilot approval required.'
+          });
+        }
+
+        const handoff = require('./cross-platform-handoff');
+        handoff.init(db);
+
+        const approved = handoff.approve(
+          db,
+          String(req.body.requestId || ''),
+          p,
+          latest.consent_id
+        );
+
+        res.set('Cache-Control', 'no-store');
+
+        if (!approved) {
+          return res.status(403).json({
+            message: 'Invalid or expired authorization request.'
+          });
+        }
+
+        return res.json({
+          approved: true,
+          serviceName: 'yoga'
+        });
+      }
+
+      if (service === 'yoga' && req.body?.mode === 'pair') {
+        const pair = link.issuePair(
+          db, p.patient_id, service, latest.consent_id
+        );
+
+        res.set('Cache-Control', 'no-store');
+
+        return res.status(201).json({
+          ...pair,
+          serviceName: service
         });
       }
 

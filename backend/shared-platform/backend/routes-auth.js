@@ -112,7 +112,43 @@ v1.post('/auth/login', async (req, res) => {
   if (type === 'Patient') {
     const p = db.prepare('SELECT * FROM patients WHERE patient_id = ?').get(user.linked_profile_id);
     if (!p || !['Active', 'Contact Verified'].includes(p.account_status)) return fail(403, 'This record is not active.');
-    out = { role: 'patient', name: p.full_name, healthId: p.health_id };
+    let healthId = p.health_id;
+
+    // Reuse Yoga canonical Health ID only with active cross-service consent.
+    try {
+      const crossConsent = require('./cross-platform-consent');
+      const consent = crossConsent.getActiveConsent(db, p.patient_id);
+
+      if (consent && Number(p.mobile_verified) === 1) {
+        const token = security.serviceToken('ayurveda');
+        const lookup = await fetch(
+          `http://172.31.5.242:5000/v1/integration/patients/by-mobile/${encodeURIComponent(mobile)}`,
+          { headers: { 'X-Service-Token': token }, signal: AbortSignal.timeout(10000) }
+        );
+
+        if (lookup.ok) {
+          const yoga = await lookup.json();
+          const canonicalHealthId = String(yoga.healthId || '').trim();
+
+          if (String(yoga.mobile || '') === mobile &&
+              /^91-\\d{4}-\\d{4}-\\d{4}$/.test(canonicalHealthId)) {
+            const collision = db.prepare(
+              'SELECT 1 FROM patients WHERE health_id = ? AND patient_id != ?'
+            ).get(canonicalHealthId, p.patient_id);
+
+            if (!collision) {
+              db.prepare('UPDATE patients SET health_id = ?, updated_at = ? WHERE patient_id = ?')
+                .run(canonicalHealthId, now(), p.patient_id);
+              healthId = canonicalHealthId;
+            }
+          }
+        }
+      }
+    } catch (error) {
+      console.error('[Cross-Platform] Health ID sync skipped:', error.message);
+    }
+
+    out = { role: 'patient', name: p.full_name, healthId };
 
     // Queue authenticated Ayurveda access without blocking login.
     try {
@@ -216,7 +252,10 @@ v1.post('/auth/cross-platform/link', async (req, res) => {
   const dob = /^\d{4}-\d{2}-\d{2}$/.test(String(yogaPatient.dob || '')) ? yogaPatient.dob : null;
   const allowedGenders = ['Female', 'Male', 'Non-binary', 'Prefer not to say', 'Other'];
   const gender = allowedGenders.includes(yogaPatient.gender) ? yogaPatient.gender : null;
-  const healthId = uniqueCode('91-', 'patients', 'health_id', () => `${rnd(4)}-${rnd(4)}-${rnd(4)}`);
+  const healthId = String(yogaPatient.healthId || '').trim();
+  if (!/^91-\d{4}-\d{4}-\d{4}$/.test(healthId)) {
+    return res.status(403).json({ message: 'Yoga Health ID is missing or invalid. Account linking stopped.' });
+  }
 
   // Create only the Ayurveda-local account. No Yoga clinical data is copied.
   try {

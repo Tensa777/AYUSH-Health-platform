@@ -41,7 +41,7 @@ function validateEvent(db, event) {
     }
 
     const patient = db.prepare(`
-        SELECT patient_id, mobile_number, mobile_verified
+        SELECT patient_id, mobile_number, mobile_verified, health_id
         FROM patients
         WHERE patient_id = ?
         AND account_status IN ('Active', 'Contact Verified')
@@ -79,11 +79,12 @@ async function processEvent(db, event) {
     await sync.transaction(async client => {
         await requireGlobalConsent(client, event);
 
-        await sync.savePatientIdentity(client, {
-            patientId: patient.patient_id,
-            mobile: patient.mobile_number,
-            mobileVerified: true
-        });
+        await sync.saveHealthIdentity(client, {
+                        patientId: patient.patient_id,
+                        mobile: patient.mobile_number,
+                        mobileVerified: true,
+                        healthId: patient.health_id
+                    });
 
         await sync.linkServiceAccount(client, {
             patientId: event.patient_id,
@@ -203,10 +204,11 @@ async function processPendingRecords(db) {
                 await sync.transaction(async client => {
         await requireGlobalConsent(client, event);
 
-                    await sync.savePatientIdentity(client, {
+                    await sync.saveHealthIdentity(client, {
                         patientId: patient.patient_id,
                         mobile: patient.mobile_number,
-                        mobileVerified: true
+                        mobileVerified: true,
+                        healthId: patient.health_id
                     });
 
                     await sync.linkServiceAccount(client, {

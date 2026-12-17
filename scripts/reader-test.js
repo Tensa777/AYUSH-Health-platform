@@ -1,6 +1,6 @@
 // Regression checks for prescription OCR field mapping. No network/API key required.
 const assert = require('node:assert/strict');
-const { extract } = require('../integrations/reader');
+const { extract } = require('../backend/integrations/reader');
 
 const sample = `
 AYURVEDIC PRESCRIPTION

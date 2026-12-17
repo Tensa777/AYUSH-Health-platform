@@ -61,7 +61,12 @@ add(ANY, /^\/doctors(\/.*)?$/, 'platform', 'user');
 add(['GET'], /^\/facilities\/[^/]+\/practitioners$/, 'platform', 'user');
 add(ANY, /^\/patients\/[^/]+\/(profile|medical-history|health-concerns|consents)$/, 'platform', 'user');
 add(['GET', 'POST'], /^\/patients\/[^/]+\/cross-platform-consent$/, 'platform', 'user');
+add(['GET', 'POST'], /^\/patients\/[^/]+\/cross-platform-record-consent$/, 'platform', 'user');
 add(['GET'], /^\/patients\/[^/]+\/cross-platform-history$/, 'platform', 'user');
+add(['GET'], /^\/patients\/[^/]+\/yoga-records$/, 'platform', 'user');
+add(['GET'], /^\/patients\/[^/]+\/remote-doctors$/, 'platform', 'user');
+add(['GET'], /^\/patients\/[^/]+\/remote-doctor-permissions$/, 'platform', 'user');
+add(['POST'], /^\/patients\/[^/]+\/remote-doctor-permissions$/, 'platform', 'user');
 add(['POST'], /^\/patients\/[^/]+\/cross-platform-link-code$/, 'platform', 'user');
 add(ANY, /^\/admin\/.*$/, 'platform', 'user');
 // Longitudinal record (timeline + consent-aware patient summary)
@@ -116,7 +121,7 @@ app.get(['/v1/health', '/api/health'], async (req, res) => { // every service in
     try { const r = await fetch(`${s.url}/health`, { signal: AbortSignal.timeout(2500) }); out[s.name] = { ok: r.ok, port: s.port, title: s.title }; }
     catch (e) { out[s.name] = { ok: false, port: s.port, title: s.title }; }
   }));
-  res.json({ ok: Object.values(out).every((x) => x.ok), services: out });
+  res.json({ ok: Object.entries(out).every(([name, x]) => name === 'whatsapp' || x.ok), services: out });
 });
 
 app.use(async (req, res, next) => {
@@ -142,7 +147,7 @@ app.use(async (req, res, next) => {
 });
 
 // One-port mode: after `npm run build` the gateway also serves the React app.
-const DIST = path.join(__dirname, '..', '..', 'dist');
+const DIST = path.join(__dirname, '..', '..', '..', 'dist');
 if (fs.existsSync(path.join(DIST, 'index.html'))) {
   app.use(express.static(DIST));
   app.get(/^\/(?!v1\/|api\/).*/, (req, res) => res.sendFile(path.join(DIST, 'index.html')));

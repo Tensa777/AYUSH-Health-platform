@@ -18,9 +18,9 @@ module.exports = function createCrossPlatformAPI(db) {
         });
     }
 
-    function localConsent(patientId) {
+    function localConsent(patientId, service) {
         if (!patientId ||
-            patientId !== process.env.CROSS_PLATFORM_TEST_PATIENT_ID) {
+            (patientId !== process.env.CROSS_PLATFORM_TEST_PATIENT_ID && !(service === 'yoga' && process.env.CROSS_PLATFORM_ALL_DEMO_PATIENTS === 'true'))) {
             return null;
         }
 
@@ -36,7 +36,7 @@ module.exports = function createCrossPlatformAPI(db) {
             : null;
     }
 
-    async function verifyConsent(client, patientId, expectedId) {
+    async function verifyConsent(client, patientId, expectedId, service) {
         const result = await client.query(`
             SELECT granted, consent_id, notice_version
             FROM cross_platform.patient_consent
@@ -45,7 +45,7 @@ module.exports = function createCrossPlatformAPI(db) {
         `, [patientId]);
 
         const remote = result.rows[0];
-        const local = localConsent(patientId);
+        const local = localConsent(patientId, service);
 
         if (!local || !remote ||
             remote.granted !== true ||
@@ -57,6 +57,137 @@ module.exports = function createCrossPlatformAPI(db) {
 
         return local.consent_id;
     }
+
+    const handoff = require('./cross-platform-handoff');
+    const crypto = require('node:crypto');
+
+    router.post('/handoff/create', (req, res) => {
+        res.set('Cache-Control', 'no-store');
+
+        if (req.crossPlatformService !== 'yoga' ||
+            process.env.CROSS_PLATFORM_AUTO_LINK_PILOT !== 'true') {
+            return denied(res);
+        }
+
+        const { mobile, challenge } = req.body || {};
+
+        if (typeof mobile !== 'string' ||
+            typeof challenge !== 'string' ||
+            !/^[6-9]\d{9}$/.test(mobile) ||
+            !/^[a-f0-9]{64}$/.test(challenge)) {
+            return res.sendStatus(400);
+        }
+
+        try {
+            const candidates = db.prepare(`
+                SELECT * FROM patients
+                WHERE mobile_number IN (?, ?)
+            `).all(mobile, '+91' + mobile);
+            const patient = candidates.length === 1
+                ? candidates[0] : null;
+
+            if (!patient ||
+                String(patient.mobile_number).replace(/^\+91/, '') !== mobile ||
+                !localConsent(patient.patient_id, 'yoga')) {
+                return denied(res);
+            }
+
+            return res.status(201).json(
+                handoff.create(db, mobile, challenge)
+            );
+        } catch {
+            return res.sendStatus(503);
+        }
+    });
+
+    router.post('/handoff/redeem', async (req, res) => {
+        res.set('Cache-Control', 'no-store');
+
+        if (req.crossPlatformService !== 'yoga' ||
+            process.env.CROSS_PLATFORM_AUTO_LINK_PILOT !== 'true') {
+            return denied(res);
+        }
+
+        const { requestId, verifier } = req.body || {};
+
+        if (typeof requestId !== 'string' ||
+            typeof verifier !== 'string' ||
+            !/^[a-f0-9]{64}$/.test(requestId) ||
+            !/^[a-f0-9]{64}$/.test(verifier)) {
+            return res.sendStatus(400);
+        }
+
+        try {
+            handoff.init(db);
+
+            const row = db.prepare(`
+                SELECT * FROM cross_platform_handoffs
+                WHERE request_id = ?
+                  AND service_name = 'yoga'
+                  AND consumed_at IS NULL
+                  AND expires_at > ?
+            `).get(requestId, Date.now());
+
+            if (!row) return denied(res);
+
+            const digest = crypto.createHash('sha256')
+                .update(verifier).digest('hex');
+
+            if (
+                !/^[a-f0-9]{64}$/.test(row.challenge || '') ||
+                !crypto.timingSafeEqual(
+                    Buffer.from(digest, 'hex'),
+                    Buffer.from(row.challenge, 'hex')
+                )
+            ) {
+                return denied(res);
+            }
+
+            if (!row.approved_at) {
+                return res.status(202).json({ pending: true });
+            }
+
+            await sync.transaction(async client => {
+                await verifyConsent(
+                    client, row.patient_id, row.consent_id, 'yoga'
+                );
+            });
+
+            const pair = db.transaction(() => {
+                const active = localConsent(row.patient_id, 'yoga');
+
+                if (!active ||
+                    active.consent_id !== row.consent_id) {
+                    throw new Error('CONSENT_DENIED');
+                }
+
+                const result = db.prepare(`
+                    UPDATE cross_platform_handoffs
+                    SET consumed_at = ?
+                    WHERE request_id = ?
+                      AND approved_at IS NOT NULL
+                      AND consumed_at IS NULL
+                      AND expires_at > ?
+                `).run(Date.now(), requestId, Date.now());
+
+                if (result.changes !== 1) {
+                    throw new Error('CONSENT_DENIED');
+                }
+
+                return link.issuePair(
+                    db, row.patient_id, 'yoga', row.consent_id
+                );
+            })();
+
+            return res.json(pair);
+        } catch (error) {
+            if (error.message === 'CONSENT_DENIED') {
+                return denied(res);
+            }
+
+            return res.sendStatus(503);
+        }
+    });
 
     router.post('/link', async (req, res) => {
         const b = req.body || {};
@@ -75,17 +206,19 @@ module.exports = function createCrossPlatformAPI(db) {
             SELECT * FROM cross_platform_link_codes
             WHERE code_hash = ?
             AND service_name = ?
-            AND used_at IS NULL
+            AND purpose IN ('mapping', 'legacy')
+                  AND used_at IS NULL
             AND expires_at > ?
         `).get(codeHash, service, Date.now());
 
-        if (!row || !localConsent(row.patient_id)) {
+        if (!row || !localConsent(row.patient_id, service)) {
             return denied(res);
         }
 
 
         const patient = db.prepare(`
-            SELECT patient_id, mobile_number, mobile_verified
+            SELECT patient_id, mobile_number, mobile_verified,
+                   health_id, full_name
             FROM patients WHERE patient_id = ?
         `).get(row.patient_id);
 
@@ -112,7 +245,8 @@ module.exports = function createCrossPlatformAPI(db) {
             UPDATE cross_platform_link_codes
             SET used_at = ?
             WHERE code_hash = ?
-            AND used_at IS NULL
+            AND purpose IN ('mapping', 'legacy')
+                  AND used_at IS NULL
             AND expires_at > ?
         `).run(Date.now(), codeHash, Date.now());
 
@@ -123,7 +257,7 @@ module.exports = function createCrossPlatformAPI(db) {
         try {
             await sync.transaction(async client => {
                 await verifyConsent(
-                    client, row.patient_id, row.consent_id
+                    client, row.patient_id, row.consent_id, service
                 );
 
                 await sync.savePatientIdentity(client, {
@@ -139,11 +273,19 @@ module.exports = function createCrossPlatformAPI(db) {
                 });
 
                 await verifyConsent(
-                    client, row.patient_id, row.consent_id
+                    client, row.patient_id, row.consent_id, service
                 );
             });
 
-            return res.json({ linked: true });
+            return res.json({
+                linked: true,
+                patientId: patient.patient_id,
+                centralPatientId: row.patient_id,
+                healthId: patient.health_id,
+                name: patient.full_name,
+                mobile: patient.mobile_number,
+                mobileVerified: true
+            });
 
         } catch (error) {
             if (error.message === 'CONSENT_DENIED') {

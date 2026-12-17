@@ -1,3 +1,4 @@
+import YogaRecords from '../../components/YogaRecords';
 import { useCallback, useEffect, useState } from 'react';
 import { platform } from '../../api/client';
 import Field from '../../components/Field';
@@ -75,6 +76,7 @@ export default function Profile() {
         )}
       </div>
       <CrossPlatformHistory healthId={s.healthId} />
+      <YogaRecords key={s.healthId} healthId={s.healthId} />
       <Section title="Add medical history" fields={historyFields} endpoint="medical-history" onSaved={load} />
       {p?.medicalHistory.length > 0 && (
         <div className="card"><h3>Medical history on file</h3>

@@ -274,7 +274,7 @@ app.post('/appointments', authenticate, async (req, res) => {
     req.user.profileId === process.env.SUPABASE_DEMO_PATIENT_ID &&
     a.patient.patientId === process.env.SUPABASE_DEMO_PATIENT_ID
   ) {
-    const { saveDemoAppointment } = require('../../../postgres/demo-appointment');
+    const { saveDemoAppointment } = require('../../../../database/postgres/demo-appointment');
     void saveDemoAppointment();
   }
 
@@ -480,6 +480,84 @@ internal.post('/events', events.handler(async (e) => {
       .run(d.doctor || null, d.system || null, d.diagnosisNote || null, d.consultationCode);
   }
 }));
+
+internal.get('/patients/:pid/shared-history', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  if (req.service !== 'platform') return res.sendStatus(403);
+
+  const pid = req.params.pid;
+
+  const records = recordsOf(pid)
+    .filter(r => r.system === 'Ayurveda')
+    .map(r => ({
+      recordId: r.recordId,
+      savedAt: r.savedAt,
+      documentType: r.documentType,
+      system: r.system,
+      problem: r.problem,
+      diagnosis: r.diagnosis,
+      prakriti: r.prakriti,
+      medicines: r.medicines,
+      advice: r.advice,
+      versions: db.prepare(`
+        SELECT version_number, snapshot_json,
+               doctor_id, doctor_name, updated_at
+        FROM prescription_versions
+        WHERE record_id = ?
+        ORDER BY version_number DESC
+      `).all(r.id).map(v => {
+        const s = JSON.parse(v.snapshot_json);
+        return {
+          version: v.version_number,
+          problem: s.problem,
+          diagnosis: s.diagnosis,
+          advice: s.advice,
+          medicines: s.medicines,
+          doctorId: v.doctor_id,
+          doctorName: v.doctor_name,
+          updatedAt: v.updated_at
+        };
+      }),
+      sourceService: 'ayurveda',
+      readOnly: true
+    }));
+
+  const encounters = db.prepare(`
+    SELECT consultation_code, doctor_reference_id,
+           consultation_datetime, consultation_mode,
+           reason, clinical_notes, follow_up_date, status
+    FROM encounters
+    WHERE patient_id = ? AND ayush_system = 'Ayurveda'
+    ORDER BY created_at DESC
+  `).all(pid).map(e => ({
+    consultationId: e.consultation_code,
+    doctorId: e.doctor_reference_id,
+    datetime: e.consultation_datetime,
+    mode: e.consultation_mode,
+    reason: e.reason,
+    notes: e.clinical_notes,
+    followUpDate: e.follow_up_date,
+    status: e.status,
+    sourceService: 'ayurveda',
+    readOnly: true
+  }));
+
+  const uploads = uploadsOf(pid)
+    .filter(u => u.system === 'Ayurveda')
+    .map(u => ({
+      uploadId: u.uploadId,
+      fileName: u.fileName,
+      documentType: u.documentType,
+      size: u.size,
+      uploadedAt: u.uploadedAt,
+      sourceService: 'ayurveda',
+      readOnly: true,
+      downloadAvailable: false
+    }));
+
+  res.json({ records, encounters, uploads });
+});
+
 app.use('/internal', internal);
 
 finish(app, 'clinical');

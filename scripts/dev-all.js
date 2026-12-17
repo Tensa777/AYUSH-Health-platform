@@ -18,7 +18,7 @@ const run = (name, cmd, args, i) => {
 PROCESSES.forEach(([n, f], i) => run(n, process.execPath, [f], i));
 if (!process.argv.includes('--no-frontend')) {
   ['ayurveda'].forEach((name, i) =>
-    run(`frontend-${name}`, process.execPath, [require('path').join(ROOT, 'node_modules', 'vite', 'bin', 'vite.js'), '--config', `frontend-apps/${name}/vite.config.js`], 11 + i));
+    run(`frontend-${name}`, process.execPath, [require('path').join(ROOT, 'node_modules', 'vite', 'bin', 'vite.js'), '--config', `frontend/frontend-apps/${name}/vite.config.js`], 11 + i));
 }
 const stop = () => { kids.forEach((k) => k.kill()); process.exit(0); };
 process.on('SIGINT', stop); process.on('SIGTERM', stop);

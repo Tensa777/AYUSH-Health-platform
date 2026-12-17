@@ -8,9 +8,8 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '../..');
 
 export default defineConfig(({ mode }) => {
-  const env = loadEnv(mode, ROOT, '');
+  const env = loadEnv(mode, path.resolve(ROOT, '..'), '');
   const gatewayPort = Number(env.PORT_BASE || '5000');
-  const gatewayUrl = env.GATEWAY_URL || `http://127.0.0.1:${gatewayPort}`;
 
   return {
     root: HERE,
@@ -43,14 +42,14 @@ export default defineConfig(({ mode }) => {
       },
 
       proxy: {
-        '/v1': gatewayUrl,
-        '/api': gatewayUrl,
-        '/health': gatewayUrl,
+        '/v1': (env.GATEWAY_URL || process.env.GATEWAY_URL || `http://127.0.0.1:${gatewayPort}`),
+        '/api': (env.GATEWAY_URL || process.env.GATEWAY_URL || `http://127.0.0.1:${gatewayPort}`),
+        '/health': (env.GATEWAY_URL || process.env.GATEWAY_URL || `http://127.0.0.1:${gatewayPort}`),
       },
     },
 
     build: {
-      outDir: path.resolve(ROOT, 'dist/frontends/ayurveda'),
+      outDir: path.resolve(ROOT, '../dist/frontends/ayurveda'),
       emptyOutDir: true,
     },
   };

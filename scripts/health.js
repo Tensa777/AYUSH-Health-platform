@@ -1,5 +1,5 @@
 // Prints the health of every service (through each service's own /health and the gateway's /v1/health).
-const { SERVICES } = require('../libs/common/config');
+const { SERVICES } = require('../backend/libs/common/config');
 (async () => {
   let bad = 0;
   for (const s of Object.values(SERVICES)) {

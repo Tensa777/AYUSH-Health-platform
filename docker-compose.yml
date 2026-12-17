@@ -27,7 +27,7 @@ services:
     command: ["node", "scripts/prepare-shared-data.js"]
   bus:
     <<: *common
-    command: ["node", "event-bus/backend/server.js"]
+    command: ["node", "backend/event-bus/backend/server.js"]
     depends_on:
       init-data:
         condition: service_completed_successfully
@@ -39,7 +39,7 @@ services:
       start_period: 30s
   platform:
     <<: *common
-    command: ["node", "shared-platform/backend/server.js"]
+    command: ["node", "backend/shared-platform/backend/server.js"]
     depends_on:
       init-data:
         condition: service_completed_successfully
@@ -51,7 +51,7 @@ services:
       start_period: 30s
   clinical:
     <<: *common
-    command: ["node", "services/common-clinical-service/backend/server.js"]
+    command: ["node", "backend/services/common-clinical-service/backend/server.js"]
     depends_on:
       init-data:
         condition: service_completed_successfully
@@ -63,7 +63,7 @@ services:
       start_period: 30s
   ayurveda:
     <<: *common
-    command: ["node", "services/ayurveda-service/backend/server.js"]
+    command: ["node", "backend/services/ayurveda-service/backend/server.js"]
     depends_on:
       init-data:
         condition: service_completed_successfully
@@ -75,7 +75,7 @@ services:
       start_period: 30s
   longitudinal:
     <<: *common
-    command: ["node", "longitudinal-record-service/backend/server.js"]
+    command: ["node", "backend/longitudinal-record-service/backend/server.js"]
     depends_on:
       init-data:
         condition: service_completed_successfully
@@ -87,7 +87,7 @@ services:
       start_period: 30s
   integrations:
     <<: *common
-    command: ["node", "integrations/backend/server.js"]
+    command: ["node", "backend/integrations/backend/server.js"]
     depends_on:
       init-data:
         condition: service_completed_successfully
@@ -99,7 +99,7 @@ services:
       start_period: 30s
   gateway:
     <<: *common
-    command: ["node", "api-gateway/backend/server.js"]
+    command: ["node", "backend/api-gateway/backend/server.js"]
     depends_on:
       init-data:
         condition: service_completed_successfully
@@ -111,7 +111,7 @@ services:
       start_period: 30s
   frontend:
     <<: *common
-    command: ["node", "node_modules/vite/bin/vite.js", "--config", "frontend-apps/ayurveda/vite.config.js"]
+    command: ["node", "node_modules/vite/bin/vite.js", "--config", "frontend/frontend-apps/ayurveda/vite.config.js"]
     ports:
       - "127.0.0.1:5271:5171"
 

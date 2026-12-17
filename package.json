@@ -16,10 +16,10 @@
     "models": "node scripts/copy-models.js",
     "postinstall": "node scripts/copy-models.js",
     "test:reader": "node scripts/reader-test.js",
-    "dev:ayurveda": "vite --config frontend-apps/ayurveda/vite.config.js",
+    "dev:ayurveda": "vite --config frontend/frontend-apps/ayurveda/vite.config.js",
     "dev:frontends": "node scripts/dev-frontends.js",
     "build:frontends": "npm run build:ayurveda",
-    "build:ayurveda": "vite build --config frontend-apps/ayurveda/vite.config.js",
+    "build:ayurveda": "vite build --config frontend/frontend-apps/ayurveda/vite.config.js",
     "prepare:data": "node scripts/prepare-shared-data.js"
   },
   "dependencies": {

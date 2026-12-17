@@ -72,6 +72,33 @@ internal.post('/events', events.handler(async (e) => {
   else if (e.type === EVENTS.ENCOUNTER_CREATED) put.run(uuid(), d.patientId, 'clinical', `encounter:${d.encounterId}`, 'encounter', d.system, d.consultationCode, 'Consultation started', d.reason || '', d.at);
   else if (e.type === EVENTS.PATIENT_DELETED) db.prepare('DELETE FROM timeline_entries WHERE patient_id = ?').run(d.patientId);
 }));
+
+internal.get('/patients/:pid/shared-timeline', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  if (req.service !== 'platform') return res.sendStatus(403);
+
+  const timeline = db.prepare(`
+    SELECT entry_id, kind, consultation_code,
+           title, summary, occurred_at
+    FROM timeline_entries
+    WHERE patient_id = ?
+      AND ayush_system = 'Ayurveda'
+    ORDER BY occurred_at DESC
+  `).all(req.params.pid).map(r => ({
+    id: r.entry_id,
+    kind: r.kind,
+    consultationId: r.consultation_code,
+    title: r.title,
+    summary: r.summary,
+    occurredAt: r.occurred_at,
+    system: 'Ayurveda',
+    sourceService: 'ayurveda',
+    readOnly: true
+  }));
+
+  res.json({ timeline });
+});
+
 app.use('/internal', internal);
 
 finish(app, 'longitudinal');

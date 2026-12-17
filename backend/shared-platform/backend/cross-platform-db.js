@@ -22,8 +22,7 @@ function getPool() {
         connectionString: url.toString(),
         ssl: {
             ca: fs.readFileSync(
-                (process.env.CROSS_PLATFORM_CA_PATH ||
-                '/home/ubuntu/ayush-cross-platform-ca.crt'),
+                '/home/ubuntu/ayush-cross-platform-ca.crt',
                 'utf8'
             ),
             rejectUnauthorized: true

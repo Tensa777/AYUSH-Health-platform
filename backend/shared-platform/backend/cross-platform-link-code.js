@@ -13,6 +13,17 @@ function init(db) {
             used_at INTEGER
         )
     `);
+
+    const columns = db.prepare(
+        'PRAGMA table_info(cross_platform_link_codes)'
+    ).all();
+
+    if (!columns.some(c => c.name === 'purpose')) {
+        db.exec(`
+            ALTER TABLE cross_platform_link_codes
+            ADD COLUMN purpose TEXT NOT NULL DEFAULT 'legacy'
+        `);
+    }
 }
 
 function hash(code) {
@@ -21,7 +32,10 @@ function hash(code) {
         .digest('hex');
 }
 
-function issue(db, patientId, serviceName, consentId) {
+function issue(db, patientId, serviceName, consentId, purpose = 'legacy') {
+    if (!['legacy', 'identity', 'mapping'].includes(purpose)) {
+        throw new Error('Invalid authorization purpose');
+    }
     if (!['unani', 'siddha', 'yoga'].includes(serviceName)) {
         throw new Error('Unsupported service');
     }
@@ -33,17 +47,28 @@ function issue(db, patientId, serviceName, consentId) {
     db.prepare(`
         INSERT INTO cross_platform_link_codes
         (code_hash, patient_id, service_name,
-         consent_id, expires_at)
-        VALUES (?, ?, ?, ?, ?)
+         consent_id, expires_at, purpose)
+        VALUES (?, ?, ?, ?, ?, ?)
     `).run(
         hash(code),
         patientId,
         serviceName,
         consentId,
-        Date.now() + 300000
+        Date.now() + 300000,
+        purpose
     );
 
     return code;
 }
 
-module.exports = { init, hash, issue };
+function issuePair(db, patientId, serviceName, consentId) {
+    init(db);
+
+    return db.transaction(() => ({
+        identityCode: issue(db, patientId, serviceName, consentId, 'identity'),
+        mappingCode: issue(db, patientId, serviceName, consentId, 'mapping'),
+        expiresIn: 300
+    }))();
+}
+
+module.exports = { init, hash, issue, issuePair };

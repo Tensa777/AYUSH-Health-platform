@@ -76,6 +76,38 @@ async function savePatientIdentity(client, patient) {
 
 module.exports.savePatientIdentity = savePatientIdentity;
 
+async function saveHealthIdentity(client, patient) {
+    if (!/^91-\d{4}-\d{4}-\d{4}$/.test(patient.healthId)) {
+        throw new Error('Invalid Health ID');
+    }
+
+    const patientId = await savePatientIdentity(client, patient);
+
+    const result = await client.query(
+        `UPDATE cross_platform.patient_identity
+         SET health_id = $2, updated_at = NOW()
+         WHERE patient_id = $1
+         AND (health_id IS NULL OR health_id = $2)
+         RETURNING patient_id`,
+        [patientId, patient.healthId]
+    );
+
+    if (result.rowCount !== 1) {
+        throw new Error('Health ID conflict');
+    }
+
+    await linkServiceAccount(client, {
+        patientId,
+        serviceName: 'ayurveda',
+        serviceAccountId: patient.patientId
+    });
+
+    return patientId;
+}
+
+module.exports.saveHealthIdentity = saveHealthIdentity;
+
+
 async function linkServiceAccount(client, account) {
     if (!UUID.test(account.patientId)) {
         throw new Error('Invalid patient UUID');

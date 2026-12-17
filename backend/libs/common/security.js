@@ -7,7 +7,7 @@ const path = require('path');
 
 function loadSecret() {
   if (process.env.AYUSH_SECRET) return process.env.AYUSH_SECRET;
-  const dir = process.env.DATA_ROOT || path.join(__dirname, '..', '..', 'data');
+  const dir = process.env.DATA_ROOT || path.join(__dirname, '..', '..', '..', 'data');
   fs.mkdirSync(dir, { recursive: true });
   const f = path.join(dir, 'ayush.secret');
   for (let i = 0; i < 20; i++) {

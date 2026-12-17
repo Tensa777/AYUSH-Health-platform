@@ -1,6 +1,6 @@
 // Non-destructive SQLite -> PostgreSQL data copier. SQLite files are opened read-only.
-// Preview: node postgres/migrate-sqlite.js
-// Apply:   node postgres/migrate-sqlite.js --apply
+// Preview: node database/postgres/migrate-sqlite.js
+// Apply:   node database/postgres/migrate-sqlite.js --apply
 require('dotenv').config();
 const fs = require('fs');
 const path = require('path');

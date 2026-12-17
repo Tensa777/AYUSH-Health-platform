@@ -17,7 +17,7 @@ function openDb(dir, file, serviceName) {
     ? path.resolve(scopedRoot)
     : process.env.DATA_ROOT
       ? path.join(path.resolve(process.env.DATA_ROOT), serviceName || path.basename(path.dirname(dir)))
-      : dir;
+      : path.resolve(__dirname, '../../..', 'database', path.relative(path.resolve(__dirname, '../..'), dir));
   fs.mkdirSync(target, { recursive: true });
   const db = new Database(path.join(target, file));
   db.pragma('journal_mode = WAL');

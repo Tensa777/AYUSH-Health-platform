@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { platform } from '../api/client';
+import YogaRecordConsent from './YogaRecordConsent';
 
 export default function CrossPlatformConsent({ healthId }) {
   const [consent, setConsent] = useState(null);
@@ -20,6 +21,50 @@ export default function CrossPlatformConsent({ healthId }) {
 
     return () => { active = false; };
   }, [endpoint]);
+
+  const requestId = new URLSearchParams(
+    window.location.search
+  ).get('yogaRequest') ||
+    sessionStorage.getItem('ayushYogaRequest');
+
+  const validRequest =
+    /^[a-f0-9]{64}$/.test(requestId || '');
+
+  const approveYoga = async () => {
+    if (!validRequest || !consent?.granted ||
+        consent.pending || busy) return;
+
+    setBusy(true);
+    setMessage('');
+
+    try {
+      const r = await platform.post(
+        `/patients/${encodeURIComponent(healthId)}/cross-platform-link-code`,
+        {
+          serviceName: 'yoga',
+          mode: 'handoff',
+          requestId,
+          approved: true
+        }
+      );
+
+      if (r.data.approved !== true) {
+        throw new Error('Approval failed');
+      }
+
+      sessionStorage.removeItem('ayushYogaRequest');
+
+      setMessage(
+        'Yoga linking approved. Return to your original Yoga tab.'
+      );
+    } catch {
+      setMessage(
+        'Approval failed or request expired. Retry from Yoga.'
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const update = async (granted) => {
     if (!consent || busy) return;
@@ -96,7 +141,32 @@ export default function CrossPlatformConsent({ healthId }) {
           'Allow connectivity'}
       </button>
 
+      {validRequest && (
+        <div className="banner info">
+          <h3>Authorize Yoga account linking</h3>
+          <p>
+            Approve sharing your verified identity and
+            existing Health ID with Yoga only if you
+            initiated this request yourself.
+          </p>
+          <button
+            type="button"
+            disabled={busy || !consent?.granted || consent.pending}
+            onClick={approveYoga}
+          >
+            Approve Yoga linking
+          </button>
+        </div>
+      )}
+
       {message && <p role="status">{message}</p>}
+
+      <YogaRecordConsent
+        key={healthId}
+        healthId={healthId}
+        linked={Boolean(consent?.granted && !consent.pending)}
+      />
+
     </div>
   );
 }

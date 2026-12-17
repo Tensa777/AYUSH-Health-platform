@@ -15,7 +15,14 @@ dist
 *.sqlite3
 *.log
 *.bak*
-frontend/
-backend/
-database/
 whatsapp/auth/
+**/auth/
+**/storage/
+**/data/
+**/*.db*
+**/*.sqlite*
+**/ayush.secret
+**/*.pem
+**/*.key
+**/*.dump
+**/*.sql.gz

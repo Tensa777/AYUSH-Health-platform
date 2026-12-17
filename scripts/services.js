@@ -4,13 +4,13 @@ const ROOT = path.resolve(__dirname, '..');
 module.exports = {
   ROOT,
   PROCESSES: [
-    ['bus', 'event-bus/backend/server.js'],
-    ['platform', 'shared-platform/backend/server.js'],
-    ['clinical', 'services/common-clinical-service/backend/server.js'],
-    ['ayurveda', 'services/ayurveda-service/backend/server.js'],
-    ['longitudinal', 'longitudinal-record-service/backend/server.js'],
-    ['integrations', 'integrations/backend/server.js'],
-    ['whatsapp', 'whatsapp/backend/server.js'],
-    ['gateway', 'api-gateway/backend/server.js'],
+    ['bus', 'backend/event-bus/backend/server.js'],
+    ['platform', 'backend/shared-platform/backend/server.js'],
+    ['clinical', 'backend/services/common-clinical-service/backend/server.js'],
+    ['ayurveda', 'backend/services/ayurveda-service/backend/server.js'],
+    ['longitudinal', 'backend/longitudinal-record-service/backend/server.js'],
+    ['integrations', 'backend/integrations/backend/server.js'],
+    ['whatsapp', 'backend/whatsapp/backend/server.js'],
+    ['gateway', 'backend/api-gateway/backend/server.js'],
   ],
 };
