@@ -358,29 +358,3 @@ module.exports.ENUM = ENUM;
 
 // tokens that were logged out before they expired (the gateway asks the platform on every protected call)
 db.exec(`CREATE TABLE IF NOT EXISTS revoked_tokens (nonce TEXT PRIMARY KEY, user_id TEXT, revoked_at TEXT NOT NULL, expires_at INTEGER NOT NULL)`);
-
-
-// Dedicated cross-platform login synchronization queue
-db.exec(`
-  CREATE TABLE IF NOT EXISTS cross_platform_login_outbox (
-    event_id TEXT PRIMARY KEY,
-    patient_id TEXT NOT NULL,
-    service_name TEXT NOT NULL CHECK (
-      service_name IN ('ayurveda','yoga','siddha','unani')
-    ),
-    service_account_id TEXT NOT NULL,
-    login_at TEXT NOT NULL,
-    auth_method TEXT NOT NULL,
-    consent_id TEXT NOT NULL,
-    status TEXT NOT NULL DEFAULT 'pending' CHECK (
-      status IN ('pending','synced','cancelled','failed')
-    ),
-    attempts INTEGER NOT NULL DEFAULT 0,
-    next_retry_at TEXT NOT NULL,
-    synced_at TEXT,
-    last_error TEXT
-  );
-
-  CREATE INDEX IF NOT EXISTS ix_cross_platform_pending
-  ON cross_platform_login_outbox(status, next_retry_at);
-`);

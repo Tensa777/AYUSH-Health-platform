@@ -15,7 +15,6 @@ import Profile from './pages/patient/Profile';
 import Services from './pages/patient/Services';
 import FindPatient from './pages/doctor/FindPatient';
 import DoctorAppointments from './pages/doctor/Appointments';
-import DoctorLayout from '@ayurveda/DoctorLayout';
 import DomainConsultation from './pages/DomainConsultation';
 import Choose from './pages/register/Choose';
 import RegPatient from './pages/register/Patient';
@@ -52,7 +51,6 @@ export default function App() {
       </Route>
       <Route path="/doctor" element={<FindPatient />} />
       <Route path="/doctor/appointments" element={<DoctorAppointments />} />
-      <Route path="/ayurveda/consultations/:id/*" element={<DoctorLayout />} />
       <Route path="/:system/consultations/:id/*" element={<DomainConsultation />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

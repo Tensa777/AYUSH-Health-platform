@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { platform } from '@shared/api/client';
-import { PRAKRITI_OPTIONS } from '@shared/constants/options';
 import { getSession } from '@shared/utils/session';
 
 const TYPES = ["Doctor's prescription", 'Medicine photo', 'Lab report'];
-const SYSTEMS = ['Ayurveda'];
+const SYSTEMS = ['Unani'];
+const MIZAJ_OPTIONS = ['Damwi', 'Balghami', 'Safrawi', 'Saudawi', 'Mixed / compound', 'Undetermined'];
 const ALLOWED = ['application/pdf', 'image/jpeg', 'image/png'];
 const MAX_MB = 5;
 const blankMed = { name: '', dose: '', timing: '', duration: '' };
@@ -47,10 +47,11 @@ export default function AddRecord() {
       const fd = new FormData();
       fd.append('file', file);
       fd.append('documentType', type);
+      fd.append('system', requestedSystem || 'Unani');
       const r = await platform.post('/records/extract', fd, { timeout: 90000 });
       const d = r.data;
       setDraft({
-        system: requestedSystem || d.system || '', problem: d.problem || '', diagnosis: d.diagnosis || '', prakriti: d.prakriti || '',
+        system: requestedSystem || d.system || '', problem: d.problem || '', diagnosis: d.diagnosis || '', mizaj: d.mizaj || '',
         medicines: d.medicines?.length ? d.medicines : [{ ...blankMed }], advice: d.advice || '',
         readWithAi: !!d.readWithAi, note: d.note || '',
       });
@@ -77,6 +78,7 @@ export default function AddRecord() {
       const fd = new FormData();
       fd.append('file', file);
       fd.append('documentType', type);
+      fd.append('system', draft.system || 'Unani');
       await platform.post(`/patients/${encodeURIComponent(s.healthId)}/prescriptions`, fd, { timeout: 90000 });
 
       const { note, readWithAi, ...rest } = draft;
@@ -114,8 +116,8 @@ export default function AddRecord() {
           <select value={draft.system} onChange={(e) => setD('system', e.target.value)}><option value="">Select AYUSH system</option>{SYSTEMS.map((x) => <option key={x}>{x}</option>)}</select></div>
         <div className="field"><label>Problem</label><textarea rows={2} value={draft.problem} onChange={(e) => setD('problem', e.target.value)} /></div>
         <div className="field"><label>Diagnosis</label><input value={draft.diagnosis} onChange={(e) => setD('diagnosis', e.target.value)} /></div>
-        <div className="field"><label>Prakriti</label>
-          <select value={draft.prakriti} onChange={(e) => setD('prakriti', e.target.value)}><option value="">Not mentioned</option>{PRAKRITI_OPTIONS.map((x) => <option key={x}>{x}</option>)}</select></div>
+        <div className="field"><label>Mizaj (if stated on the document)</label>
+          <select value={draft.mizaj} onChange={(e) => setD('mizaj', e.target.value)}><option value="">Not mentioned</option>{MIZAJ_OPTIONS.map((x) => <option key={x}>{x}</option>)}</select></div>
 
         <label className="lbl">Medicines</label>
         {draft.medicines.map((m, i) => (

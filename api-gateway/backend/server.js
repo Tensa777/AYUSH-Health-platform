@@ -22,7 +22,7 @@ app.disable('x-powered-by');
 app.set('trust proxy', 'loopback');
 app.use(cors({
   origin: [...new Set([
-    'http://localhost:5171', 'http://127.0.0.1:5171',
+    'http://localhost:5173', 'http://127.0.0.1:5173',
     ...(process.env.CORS_ORIGIN || '').split(',').filter(Boolean),
   ])],
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
@@ -49,7 +49,7 @@ const routes = [];
 const add = (methods, re, service, access, rewrite = (p) => p) => routes.push({ methods, re, service, access, rewrite });
 const ANY = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
 // Shared Platform
-add(['POST'], /^\/auth\/(otp\/send|otp\/confirm|login|register|register\/practitioner|register\/facility|register\/admin|cross-platform\/link)$/, 'platform', 'public');
+add(['POST'], /^\/auth\/(otp\/send|otp\/confirm|login|register|register\/practitioner|register\/facility|register\/admin)$/, 'platform', 'public');
 add(['POST'], /^\/patients\/register$/, 'platform', 'public');
 add(['POST'], /^\/face\/(status|enroll|verify)$/, 'platform', 'public');
 add(['GET'], /^\/aadhaar\/demo$/, 'platform', 'public');
@@ -60,9 +60,6 @@ add(['GET'], /^\/me$/, 'platform', 'user');
 add(ANY, /^\/doctors(\/.*)?$/, 'platform', 'user');
 add(['GET'], /^\/facilities\/[^/]+\/practitioners$/, 'platform', 'user');
 add(ANY, /^\/patients\/[^/]+\/(profile|medical-history|health-concerns|consents)$/, 'platform', 'user');
-add(['GET', 'POST'], /^\/patients\/[^/]+\/cross-platform-consent$/, 'platform', 'user');
-add(['GET'], /^\/patients\/[^/]+\/cross-platform-history$/, 'platform', 'user');
-add(['POST'], /^\/patients\/[^/]+\/cross-platform-link-code$/, 'platform', 'user');
 add(ANY, /^\/admin\/.*$/, 'platform', 'user');
 // Longitudinal record (timeline + consent-aware patient summary)
 add(['GET'], /^\/patients\/[^/]+\/(summary|timeline)$/, 'longitudinal', 'user');
@@ -73,14 +70,13 @@ add(ANY, /^\/patients\/[^/]+\/(prescriptions|uploads|records)$/, 'clinical', 'us
 add(ANY, /^\/uploads\/\d+\/file$/, 'clinical', 'user');
 add(ANY, /^\/clinical(\/.*)?$/, 'clinical', 'user', (p) => p.replace(/^\/clinical/, '') || '/');
 // AYUSH domain services
-add(ANY, /^\/ayurveda(\/.*)?$/, 'ayurveda', 'user', (p) => p.replace(/^\/ayurveda/, '') || '/');
-add(ANY, /^\/consultations\/.*$/, 'ayurveda', 'user'); // older frontend calls /v1/consultations/... directly
+add(ANY, /^\/unani(\/.*)?$/, 'unani', 'user', (p) => p.replace(/^\/unani/, '') || '/');
+add(ANY, /^\/consultations\/.*$/, 'unani', 'user'); // Unani consultation endpoints
 // Integrations
 add(['POST'], /^\/translate$/, 'integrations', 'user');
 add(['POST'], /^\/voice\/transcribe$/, 'integrations', 'user');
 add(['GET'], /^\/external-healthcare\/status$/, 'integrations', 'user');
 add(ANY, /^\/notifications(\/.*)?$/, 'integrations', 'user');
-add(['GET'], /^\/whatsapp\/contact$/, 'whatsapp', 'public', (p) => p.replace(/^\/whatsapp/, '') || '/');
 
 const proxies = {};
 const proxyFor = (service) => proxies[service] || (proxies[service] = createProxyMiddleware({

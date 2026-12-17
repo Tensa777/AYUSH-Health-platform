@@ -3,7 +3,6 @@ import { platform } from '../../api/client';
 import Field from '../../components/Field';
 import { getSession } from '../../utils/session';
 import { formatIST } from '../../utils/time';
-import CrossPlatformHistory from '../../components/CrossPlatformHistory';
 
 const historyFields = [
   { name: 'conditionName', label: 'Condition (e.g. Diabetes)' },
@@ -74,7 +73,6 @@ export default function Profile() {
           </>
         )}
       </div>
-      <CrossPlatformHistory healthId={s.healthId} />
       <Section title="Add medical history" fields={historyFields} endpoint="medical-history" onSaved={load} />
       {p?.medicalHistory.length > 0 && (
         <div className="card"><h3>Medical history on file</h3>

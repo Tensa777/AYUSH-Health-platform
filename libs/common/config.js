@@ -7,12 +7,11 @@ const BASE = Number(process.env.PORT_BASE || 5000);
 const SERVICES = {
   gateway:      { offset: 0, title: 'API Gateway' },
   platform:     { offset: 1, title: 'Shared Platform' },
-  ayurveda:     { offset: 2, title: 'Ayurveda Service' },
+  unani:        { offset: 2, title: 'Unani Service' },
   clinical:     { offset: 7, title: 'Common Clinical Service' },
   longitudinal: { offset: 8, title: 'Longitudinal Record Service' },
   integrations: { offset: 9, title: 'Integrations (OCR, voice and translation)' },
   bus:          { offset: 10, title: 'Event Bus' },
-  whatsapp:     { offset: 11, title: 'WhatsApp Gateway' },
 };
 for (const [k, v] of Object.entries(SERVICES)) {
   const env = k.toUpperCase();
@@ -22,7 +21,7 @@ for (const [k, v] of Object.entries(SERVICES)) {
 }
 
 // AYUSH domain key -> display name used in records, consents and the UI
-const SYSTEMS = { ayurveda: 'Ayurveda', yoga: 'Yoga & Naturopathy', unani: 'Unani', siddha: 'Siddha', homoeopathy: 'Homoeopathy' };
+const SYSTEMS = { unani: 'Unani' };
 const SYSTEM_NAMES = Object.values(SYSTEMS);
 const DOMAIN_KEYS = Object.keys(SYSTEMS);
 

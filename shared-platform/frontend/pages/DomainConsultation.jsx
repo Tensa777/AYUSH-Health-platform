@@ -9,7 +9,7 @@ import { getActivePatient, getSession } from '../utils/session';
 
 export { DOMAINS };
 
-// The Ayurveda consultation screen loads its form definitions from the Ayurveda service.
+// The Unani consultation screen loads its form definitions from the Unani service.
 export default function DomainConsultation() {
   const { system, id } = useParams();
   const nav = useNavigate();
@@ -29,7 +29,8 @@ export default function DomainConsultation() {
       <div className="layout">
         <aside className="sidebar">
           <h2>{DOMAINS[system]}</h2>
-          <NavLink to={`${base}/common-clinical`}>Common clinical</NavLink>
+          <NavLink to={`${base}/common-clinical`}>Common Clinical</NavLink>
+          <NavLink to={`${base}/medicines`}>Medicines (Prescription)</NavLink>
           {(defs?.parts || []).map((p, i) => <NavLink key={p.id} to={`${base}/${p.id}`}>{i + 1}. {p.label}</NavLink>)}
         </aside>
         <main className="main">
@@ -42,6 +43,7 @@ export default function DomainConsultation() {
           {defs && (
             <Routes>
               <Route path="common-clinical" element={<CommonClinical healthId={patient.healthId} view="all" />} />
+              <Route path="medicines" element={<CommonClinical healthId={patient.healthId} view="medicines" />} />
               {defs.parts.map((p) => (
                 <Route key={p.id} path={p.id} element={<FormPage key={`${system}:${p.id}`} api={api} title={p.label} endpoint={p.id} fields={p.fields} requiredRole={p.practitionerOnly ? 'practitioner' : undefined} />} />
               ))}

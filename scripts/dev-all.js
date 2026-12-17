@@ -1,8 +1,8 @@
 try { require('dotenv').config(); } catch (e) {}
 require('./prepare-shared-data');
-// Starts the required Ayurveda support services (bus first, gateway last) and the Ayurveda frontend.
-//   node scripts/dev-all.js               backend services + Ayurveda frontend (npm run dev)
-//   node scripts/dev-all.js --no-frontend backend services only (npm start)
+// Starts the Unani domain service and its gateway/frontend; shared AYUSH services are hosted by Ayurveda.
+//   node scripts/dev-all.js               Unani domain + gateway + frontend (npm run dev)
+//   node scripts/dev-all.js --no-frontend Unani backend only (npm start)
 const { spawn } = require('child_process');
 const { ROOT, PROCESSES } = require('./services');
 const kids = [];
@@ -17,7 +17,7 @@ const run = (name, cmd, args, i) => {
 };
 PROCESSES.forEach(([n, f], i) => run(n, process.execPath, [f], i));
 if (!process.argv.includes('--no-frontend')) {
-  ['ayurveda'].forEach((name, i) =>
+  ['unani'].forEach((name, i) =>
     run(`frontend-${name}`, process.execPath, [require('path').join(ROOT, 'node_modules', 'vite', 'bin', 'vite.js'), '--config', `frontend-apps/${name}/vite.config.js`], 11 + i));
 }
 const stop = () => { kids.forEach((k) => k.kill()); process.exit(0); };

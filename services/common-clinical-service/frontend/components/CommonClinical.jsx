@@ -16,7 +16,7 @@ function printPrescription(record, version) {
   const w=window.open('','_blank','width=850,height=900');
   if(!w) return;
   const esc=(v)=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-  w.document.write(`<!doctype html><html><head><title>Prescription ${esc(record.recordId)} v${version.version}</title><style>body{font:14px Arial;padding:32px;color:#222}h1{color:#176b45}table{width:100%;border-collapse:collapse;margin-top:16px}td,th{border:1px solid #bbb;padding:8px;text-align:left}.muted{color:#555}.sign{margin-top:50px}</style></head><body><h1>AYUSH Ayurveda — Prescription</h1><p>Record: ${esc(record.recordId)} · Version ${version.version}</p><p>Updated: ${esc(formatIST(version.updatedAt))}</p><p>Doctor: ${esc(version.doctorName||version.doctorId||'Doctor')}</p><h3>Problem</h3><p>${esc(version.problem)}</p><h3>Diagnosis</h3><p>${esc(version.diagnosis)}</p><h3>Medicines</h3><table><tr><th>Medicine</th><th>Dose</th><th>When</th><th>Duration</th></tr>${(version.medicines||[]).map(m=>`<tr><td>${esc(m.name)}</td><td>${esc(m.dose)}</td><td>${esc(m.timing)}</td><td>${esc(m.duration)}</td></tr>`).join('')}</table><h3>Advice</h3><p>${esc(version.advice)}</p><p class="sign">Doctor signature: __________________</p><script>window.onload=()=>window.print()</script></body></html>`);
+  w.document.write(`<!doctype html><html><head><title>Prescription ${esc(record.recordId)} v${version.version}</title><style>body{font:14px Arial;padding:32px;color:#222}h1{color:#176b45}table{width:100%;border-collapse:collapse;margin-top:16px}td,th{border:1px solid #bbb;padding:8px;text-align:left}.muted{color:#555}.sign{margin-top:50px}</style></head><body><h1>AYUSH Unani — Prescription</h1><p>Record: ${esc(record.recordId)} · Version ${version.version}</p><p>Updated: ${esc(formatIST(version.updatedAt))}</p><p>Doctor: ${esc(version.doctorName||version.doctorId||'Doctor')}</p><h3>Problem</h3><p>${esc(version.problem)}</p><h3>Diagnosis</h3><p>${esc(version.diagnosis)}</p><h3>Medicines</h3><table><tr><th>Medicine</th><th>Dose</th><th>When</th><th>Duration</th></tr>${(version.medicines||[]).map(m=>`<tr><td>${esc(m.name)}</td><td>${esc(m.dose)}</td><td>${esc(m.timing)}</td><td>${esc(m.duration)}</td></tr>`).join('')}</table><h3>Advice</h3><p>${esc(version.advice)}</p><p class="sign">Doctor signature: __________________</p><script>window.onload=()=>window.print()</script></body></html>`);
   w.document.close();
 }
 
@@ -65,7 +65,7 @@ export default function CommonClinical({ healthId, view = 'all' }) {
     {view==='all'&&<div className="card"><h3>Previous consultation records</h3>
       {consultations.length===0?<p className="muted">No previous consultations found.</p>:consultations.map(c=><div className="tl" key={c.encounterId||c.consultationId}>
         <div className="row between"><strong>{c.consultationId||c.encounterId}</strong><span className="badge">{c.status||'Recorded'}</span></div>
-        <p>{c.system||'Ayurveda'} · {c.datetime?formatIST(c.datetime):'Date not recorded'} · {c.mode||'Mode not recorded'}</p>
+        <p>{c.system||'Unani'} · {c.datetime?formatIST(c.datetime):'Date not recorded'} · {c.mode||'Mode not recorded'}</p>
         <p><strong>Reason:</strong> {c.reason||'—'} · <strong>Notes:</strong> {c.notes||'—'}</p>
         {c.followUpDate&&<p><strong>Follow-up:</strong> {c.followUpDate}</p>}
       </div>)}
@@ -75,7 +75,7 @@ export default function CommonClinical({ healthId, view = 'all' }) {
       {records.map(r=><article className="tl" key={r.recordId}>
         <div className="tl-head"><span className="badge">{r.system}</span> <span className="muted">{r.documentType} · {formatIST(r.savedAt)}</span></div>
         <div><strong>Problem:</strong> {r.problem||'—'}</div><div><strong>Diagnosis:</strong> {r.diagnosis||'—'}</div>
-        {r.prakriti&&<div><strong>Prakriti:</strong> {r.prakriti}</div>}
+        {r.mizaj&&<div><strong>Mizaj:</strong> {r.mizaj}</div>}
         <div><strong>Medicines:</strong> {(r.medicines||[]).map(m=>m.name).filter(Boolean).join(', ')||'—'}</div>
       </article>)}
     </div>}

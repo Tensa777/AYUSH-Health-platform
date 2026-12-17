@@ -13,7 +13,7 @@ export default function FindPatient() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const forcedSystem = import.meta.env.VITE_AYUSH_SYSTEM || '';
-  const [system, setSystem] = useState(forcedSystem || Object.keys(DOMAINS).find((k) => DOMAINS[k] === s?.system) || 'ayurveda');
+  const [system, setSystem] = useState(forcedSystem || Object.keys(DOMAINS).find((k) => DOMAINS[k] === s?.system) || 'unani');
   if (!s || s.role !== 'practitioner') return <Navigate to="/" replace />;
 
   const open = async (e) => {
@@ -25,7 +25,7 @@ export default function FindPatient() {
       sessionStorage.setItem('activePatient', JSON.stringify({
         name: r.data.name, healthId: r.data.healthId, consultationId: r.data.consultationId, extracted: r.data.lastExtracted || null,
       }));
-      nav(system === 'ayurveda' ? `/ayurveda/consultations/${r.data.consultationId}/prakriti-vikriti` : `/${system}/consultations/${r.data.consultationId}/common-clinical`);
+      nav(`/${system}/consultations/${r.data.consultationId}/common-clinical`);
     } catch (err) {
       const c = err.response?.status;
       setError(c === 403 ? err.response.data?.message || 'The patient has not shared the record with you.'

@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { platform } from '../../api/client';
 import { getSession } from '../../utils/session';
-import CrossPlatformConsent from '../../components/CrossPlatformConsent';
 
 // Selective sharing: only the doctors the patient ticks can open the record.
 export default function Privacy() {
@@ -26,14 +25,13 @@ export default function Privacy() {
   };
 
   return (
-    <>
     <div className="card">
       <h3>Who can see my record</h3>
-      <p className="muted">Only the doctors you select can open your connected Ayurveda and Yoga records. You can change this at any time.</p>
+      <p className="muted">Only the doctors you select can open your connected Unani health records. You can change this at any time.</p>
       {status.state === 'error' && <div className="banner err">{status.message}</div>}
       {status.state === 'saved' && <div className="banner ok">Sharing settings saved.</div>}
       <div className="field"><label>Connected records</label>
-        <p className="muted">Selected doctors can access Ayurveda and Yoga &amp; Naturopathy records.</p></div>
+        <p className="muted">Selected doctors can access your Unani health records.</p></div>
       <div className="field"><label htmlFor="days">For how long?</label>
         <select id="days" value={days} onChange={(e) => setDays(e.target.value)}><option value="">Until I stop sharing</option><option value="30">30 days</option><option value="90">90 days</option><option value="365">1 year</option></select></div>
       <div className="field"><label>Choose doctors</label>
@@ -48,7 +46,5 @@ export default function Privacy() {
       </div>
       <button type="button" onClick={save} disabled={status.state === 'saving' || status.state === 'loading'}>Save</button>
     </div>
-    <CrossPlatformConsent healthId={s.healthId} />
-    </>
   );
 }

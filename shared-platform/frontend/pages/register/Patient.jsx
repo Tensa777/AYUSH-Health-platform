@@ -22,7 +22,6 @@ export default function Patient() {
       role="patient"
       json
       aadhaarLink
-      crossPlatformLink
       aadhaarFill={['name', 'dob', 'gender', 'addressLine', 'city', 'state', 'pincode', 'email']}
       title="Patient registration"
       intro="Only your name is needed after the face step. Everything else is optional, and you can add medical history later from your profile."

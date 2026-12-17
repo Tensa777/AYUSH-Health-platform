@@ -1,3 +1,4 @@
+try { require('dotenv').config(); } catch (e) {}
 // Prints the health of every service (through each service's own /health and the gateway's /v1/health).
 const { SERVICES } = require('../libs/common/config');
 (async () => {

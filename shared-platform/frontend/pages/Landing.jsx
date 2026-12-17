@@ -31,33 +31,11 @@ export default function Landing() {
   const [faceToken, setFaceToken] = useState(''); // set after the face matched; the OTP step comes next
   const [addFace, setAddFace] = useState(null); // after an OTP sign-in without a face
   const [msg, setMsg] = useState('');
-  const [crossPlatformMatch, setCrossPlatformMatch] = useState(null);
-  const [linkConsent, setLinkConsent] = useState(false);
   useEffect(() => { const id = setTimeout(warmFace, 600); return () => clearTimeout(id); }, []); // load the face models while the person types the number
   const [busy, setBusy] = useState(false);
-  const [waBusy, setWaBusy] = useState(false);
-  const [waError, setWaError] = useState('');
-
-  async function openWhatsApp() {
-    setWaBusy(true);
-    setWaError('');
-    try {
-      const response = await platform.get('/whatsapp/contact');
-      const url = response.data?.url;
-      if (!url || !/^https:\/\/wa\.me\/\d+$/.test(url)) {
-        throw new Error('Invalid WhatsApp contact link.');
-      }
-      window.location.assign(url);
-    } catch (error) {
-      setWaError(error.response?.data?.message || 'Unable to open WhatsApp right now.');
-    } finally {
-      setWaBusy(false);
-    }
-  }
-
 
   const fail = (err) => { const c = err.response?.status; setMsg(c && c < 500 ? t(err.response.data?.message || 'Please check the details.') : t('Could not reach the server. Retry in a moment.')); };
-  const reset = () => { setInfo(null); setUseOtp(false); setOtp(''); setFaceToken(''); setMsg(''); setAddFace(null); setCrossPlatformMatch(null); setLinkConsent(false); };
+  const reset = () => { setInfo(null); setUseOtp(false); setOtp(''); setFaceToken(''); setMsg(''); setAddFace(null); };
 
   const next = async (ev) => {
     ev.preventDefault();
@@ -87,26 +65,7 @@ export default function Landing() {
       const l = await platform.post('/auth/login', { mobile, otp, role, ...(faceToken ? { faceToken } : {}) });
       if (!l.data.faceRegistered) setAddFace(l.data); else enter(l.data);
     } catch (err) {
-      if (err.response?.status === 409 && err.response?.data?.crossPlatformMatch) {
-        setCrossPlatformMatch(err.response.data.patient);
-        setLinkConsent(false);
-        setMsg('');
-      } else {
-        if (err.response?.data?.message?.includes('face check expired')) setFaceToken('');
-        fail(err);
-      }
-    } finally { setBusy(false); }
-  };
-
-  const linkYogaAccount = async () => {
-    if (!linkConsent) return setMsg(t('Please confirm consent before linking.'));
-    setBusy(true); setMsg('');
-    try {
-      const r = await platform.post('/auth/cross-platform/link', {
-        mobile, otp, consent: true
-      });
-      enter(r.data);
-    } catch (err) {
+      if (err.response?.data?.message?.includes('face check expired')) setFaceToken('');
       fail(err);
     } finally { setBusy(false); }
   };
@@ -119,8 +78,8 @@ export default function Landing() {
 
   return (
     <><TopBar /><div className="container"><div className="card">
-      <h2>{t('Your Ayurveda health history, in one place')}</h2>
-      <p className="muted">{t('Ayurveda consultations, assessments, diagnosis and therapy records.')}</p>
+      <h2>{t('Your Unani health history, in one place')}</h2>
+      <p className="muted">{t('Unani consultations, Ahwal, Mizaj, Tashkhees, Ilaj and follow-up records.')}</p>
       <div className="field"><label>{t('Sign in as')}</label>
         <div className="seg">{ROLES.map(([k, l]) => (
           <button key={k} type="button" className={role === k ? 'on' : ''} onClick={() => { setRole(k); setMsg(''); setAddFace(null); }}>{t(l)}</button>))}</div></div>
@@ -133,39 +92,11 @@ export default function Landing() {
         </form>
       )}
 
-      {role === 'patient' && !info && (
-        <div style={{ margin: '16px 0' }}>
-          <button type="button" onClick={openWhatsApp} disabled={waBusy}
-            style={{ background: '#25D366', color: '#fff' }}>
-            {waBusy ? 'Opening WhatsApp...' : '💬 Chat with us on WhatsApp'}
-          </button>
-          {waError && <p className="muted" role="alert">{waError}</p>}
-        </div>
-      )}
-
-      {info && !hasAccount && !crossPlatformMatch && (
+      {info && !hasAccount && (
         <div>
           <div className="banner info">{t('No {role} account for {mobile} yet.', { role: t(ROLES.find((r) => r[0] === role)[1]), mobile })}</div>
-          {role === 'patient' && <button type="button" onClick={() => { setUseOtp(true); setMsg(''); }}>{t('Continue with OTP to check existing Yoga account')}</button>}{' '}
           <button type="button" onClick={() => nav(`/register/${{ patient: 'patient', practitioner: 'doctor', facility: 'clinic', admin: 'admin' }[role]}`, { state: { mobile } })}>{t('Create an account')}</button>{' '}
           <button type="button" className="secondary" onClick={reset}>{t('Use another number')}</button>
-        </div>
-      )}
-
-      {crossPlatformMatch && (
-        <div className="banner info">
-          <h3>{t('Existing Yoga account found')}</h3>
-          <p>{t('Name')}: <strong>{crossPlatformMatch.name}</strong></p>
-          <p>{t('Mobile')}: <strong>{crossPlatformMatch.mobile}</strong></p>
-          <label style={{ display: 'block', margin: '12px 0' }}>
-            <input type="checkbox" checked={linkConsent}
-              onChange={(e) => setLinkConsent(e.target.checked)} />
-            {' '}{t('I consent to link my existing Yoga identity with my Ayurveda account. This does not share my medical records.')}
-          </label>
-          <button type="button" disabled={busy || !linkConsent} onClick={linkYogaAccount}>
-            {busy ? t('Please wait...') : t('Link my Yoga account')}
-          </button>{' '}
-          <button type="button" className="secondary" onClick={reset}>{t('Cancel')}</button>
         </div>
       )}
 
@@ -185,7 +116,7 @@ export default function Landing() {
         </div>
       )}
 
-      {info && !crossPlatformMatch && !addFace && (hasAccount || (role === 'patient' && !hasAccount)) && (useOtp || faceToken) && (
+      {info && hasAccount && !addFace && (useOtp || faceToken) && (
         <form onSubmit={otpLogin} noValidate>
           <p>{t('Mobile number')}: <strong>{mobile}</strong> <button type="button" className="linkbtn" onClick={reset}>{t('Change')}</button></p>
           {faceToken && <div className="banner ok">{t('Face matched. Now enter the OTP we just sent to this number.')}</div>}
