@@ -80,6 +80,18 @@ add(ANY, /^\/clinical(\/.*)?$/, 'clinical', 'user', (p) => p.replace(/^\/clinica
 // AYUSH domain services
 add(ANY, /^\/ayurveda(\/.*)?$/, 'ayurveda', 'user', (p) => p.replace(/^\/ayurveda/, '') || '/');
 add(ANY, /^\/consultations\/.*$/, 'ayurveda', 'user'); // older frontend calls /v1/consultations/... directly
+
+// External AYUSH domain services
+for (const domain of ['yoga', 'unani', 'siddha']) {
+  add(
+    ANY,
+    new RegExp(`^/${domain}(/.*)?$`),
+    domain,
+    'user',
+    (p) => p.replace(new RegExp(`^/${domain}`), '') || '/'
+  );
+}
+
 // Integrations
 add(['POST'], /^\/translate$/, 'integrations', 'user');
 add(['POST'], /^\/voice\/transcribe$/, 'integrations', 'user');
@@ -121,7 +133,8 @@ app.get(['/v1/health', '/api/health'], async (req, res) => { // every service in
     try { const r = await fetch(`${s.url}/health`, { signal: AbortSignal.timeout(2500) }); out[s.name] = { ok: r.ok, port: s.port, title: s.title }; }
     catch (e) { out[s.name] = { ok: false, port: s.port, title: s.title }; }
   }));
-  res.json({ ok: Object.entries(out).every(([name, x]) => name === 'whatsapp' || x.ok), services: out });
+  res.json({ ok: ['gateway', 'platform', 'clinical', 'longitudinal', 'integrations', 'bus']
+    .every(name => out[name]?.ok === true), services: out });
 });
 
 app.use(async (req, res, next) => {

@@ -1,26 +1,18 @@
 {
-  "name": "ayush-ayurveda-service-demo",
+  "name": "ayush-central-integrator",
   "version": "3.0.0",
   "private": true,
-  "description": "Ayurveda-only healthcare frontend and required backend support services Shared patient identity and longitudinal records can be enabled with DATA_ROOT pointing to the common AYUSH_SHARED_DATA folder.",
+  "description": "Central AYUSH integration platform for independent healthcare microservices.",
   "scripts": {
     "dev": "node scripts/dev-all.js",
-    "dev:frontend": "node scripts/dev-frontends.js",
-    "start": "node scripts/dev-all.js --no-frontend",
-    "build": "npm run build:frontends",
+    "start": "node scripts/dev-all.js",
     "health": "node scripts/health.js",
-    "test": "node scripts/ayurveda-smoke-test.js",
-    "test:isolation": "node scripts/ayurveda-smoke-test.js",
     "check": "node scripts/check-syntax.js",
-    "seed": "node scripts/seed-demo.js",
     "models": "node scripts/copy-models.js",
     "postinstall": "node scripts/copy-models.js",
     "test:reader": "node scripts/reader-test.js",
-    "dev:ayurveda": "vite --config frontend/frontend-apps/ayurveda/vite.config.js",
-    "dev:frontends": "node scripts/dev-frontends.js",
-    "build:frontends": "npm run build:ayurveda",
-    "build:ayurveda": "vite build --config frontend/frontend-apps/ayurveda/vite.config.js",
-    "prepare:data": "node scripts/prepare-shared-data.js"
+    "prepare:data": "node scripts/prepare-shared-data.js",
+    "build": "npm run check"
   },
   "dependencies": {
     "@vladmandic/face-api": "^1.7.15",

@@ -12,6 +12,6 @@ COPY . .
 
 RUN npm rebuild better-sqlite3
 
-EXPOSE 5171 5100 5101 5102 5107 5108 5109 5110
+EXPOSE 5100 5101 5107 5108 5109 5110
 
-CMD ["npm", "run", "dev"]
+CMD ["npm", "start"]

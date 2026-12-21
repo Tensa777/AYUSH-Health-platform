@@ -1,4 +1,5 @@
 try { require('dotenv').config(); } catch (e) {}
+process.env.DATA_ROOT = process.env.DATA_ROOT || require('path').resolve(__dirname, '../data');
 require('./prepare-shared-data');
 // Starts the required Ayurveda support services (bus first, gateway last) and the Ayurveda frontend.
 //   node scripts/dev-all.js               backend services + Ayurveda frontend (npm run dev)
@@ -16,9 +17,5 @@ const run = (name, cmd, args, i) => {
   kids.push(p);
 };
 PROCESSES.forEach(([n, f], i) => run(n, process.execPath, [f], i));
-if (!process.argv.includes('--no-frontend')) {
-  ['ayurveda'].forEach((name, i) =>
-    run(`frontend-${name}`, process.execPath, [require('path').join(ROOT, 'node_modules', 'vite', 'bin', 'vite.js'), '--config', `frontend/frontend-apps/${name}/vite.config.js`], 11 + i));
-}
 const stop = () => { kids.forEach((k) => k.kill()); process.exit(0); };
 process.on('SIGINT', stop); process.on('SIGTERM', stop);
