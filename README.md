@@ -1,98 +1,51 @@
-# AYUSH Health Platform — Central Integrator
+# AYUSH Siddha Health Record (standalone)
 
-Central integration layer for independent AYUSH healthcare services.
+Siddha doctor workspace + patient app. Runs on its own: it starts the shared identity, clinical, timeline, integrations, event-bus and AI services itself, plus the Siddha domain service and the API gateway.
 
-## Architecture
+## Run (Windows CMD)
 
-- API Gateway
-- Shared Platform: authentication, identity, consent and RBAC
-- Common Clinical Service
-- Longitudinal Record Service
-- Event Bus
-- Integrations: OCR, voice and external APIs
-- Optional WhatsApp Gateway
+```cmd
+npm install
+copy .env.example .env
+npm run dev
+```
 
-## Independent AYUSH Services
+Open **http://localhost:5176**. Gateway: http://127.0.0.1:5400. Keep `AYUSH_SECRET` blank (a secret is created once in `AYUSH_SHARED_DATA`).
 
-- Ayurveda
-- Yoga & Naturopathy
-- Siddha
-- Unani
+Production-style: `npm run build` then `npm start`, and open http://localhost:5400.
 
-Domain-specific clinical modules are maintained separately.
-External services communicate through configured API endpoints.
+## Demo sign-in (OTP is shown by the server, or `OTP_CODE` from `.env`)
 
-## Repository Structure
+| Role | Mobile |
+|---|---|
+| Siddha doctor | 9000000003 |
+| Clinic | 9000000005 |
+| Auditor / Admin | 9000000008 / 9000000009 |
 
-    backend/
-    frontend/
-    database/
-    scripts/
-    .github/workflows/
-    Dockerfile
-    docker-compose.yml
+Patients register themselves (OTP + face). The patient must share the record with the doctor (Privacy page) before the doctor can open it.
 
-The frontend directory contains retained shared components.
-A standalone Integrator frontend is not currently configured.
+## What the Siddha doctor sees
 
-## Local Setup
+1. **Mukkutram & Udal Thegi** – Udal Thegi, dominant Mukkutram, Vatham/Pitham/Kabam state (Thannilai / Valarchi / Thaazhchi), Udal Thathukkal
+2. **Envagai Thervu** – presenting complaint, Naadi, Sparisam, Naa, Niram, Mozhi, Vizhi, Malam, Neer Kuri, Nei Kuri
+3. **Noi Naadal** – diagnosis (doctor only)
+4. **Maruthuvam** – Ul Marunthu, Marunthu Vagai, Pura Maruthuvam / Varmam, Pathiyam, Apathiyam, Yogam (doctor only)
+5. **Follow-up**
+6. **Marunthu (Prescription)** – issue/update prescriptions, PDF download
 
-Requires Node.js 24 and npm.
+Forms live in `services/siddha-service/backend/server.js`; the screen is `services/siddha-service/frontend/SiddhaDoctorLayout.jsx`. Every save is a new version. Internally the constitution field is still stored in a column named `prakriti`; the UI shows it as Udal Thegi.
 
-    npm ci --ignore-scripts
-    npm rebuild better-sqlite3
-    cp .env.example .env
-    npm run check
-    npm start
+## Commands
 
-Replace the placeholder secret before starting.
+| Command | Purpose |
+|---|---|
+| `npm run dev` | all services + UI |
+| `npm start` | services only (serves a built UI) |
+| `npm test` | end-to-end Siddha test on temporary data |
+| `npm run test:reader` | prescription reader checks |
+| `npm run check` | syntax check |
+| `npm run health` | service health |
 
-## Docker Setup
+Optional: set `ANTHROPIC_API_KEY` in `.env` for handwriting/Tamil prescription reading.
 
-    docker compose config
-    docker compose up -d --build
-
-Docker gateway: http://127.0.0.1:5280
-
-## Health Endpoints
-
-- /health
-- /v1/health
-
-Central health remains available when external AYUSH
-services are offline.
-
-## Database Architecture
-
-Central services currently use separate SQLite databases.
-PostgreSQL/Supabase integration code is retained for
-cross-platform identity, consent and longitudinal references.
-
-Existing clinical databases remain service-owned.
-
-## CI
-
-GitHub Actions validates source code, builds the Docker
-image, checks central service health and tests basic
-authentication enforcement.
-
-## Validation Status
-
-- Source syntax validation passed.
-- Isolated central runtime test passed.
-- External service outage isolation passed.
-- Unauthorized domain requests rejected.
-- Internal gateway routes blocked.
-
-## Pending Integration
-
-- Verify authenticated communication with all four services.
-- Validate API contracts and service-specific authentication.
-- Generalize remaining Ayurveda-specific integration logic.
-- Validate Supabase identity and consent synchronization.
-- Verify consent-authorized longitudinal record sharing.
-- Execute Docker CI on GitHub Actions.
-- Configure production deployment.
-
-This branch is an integration foundation, not a
-production-ready healthcare deployment.
+Local demo only: fixed OTP and demo secrets must not be exposed publicly. AI text is informational; a qualified Siddha practitioner makes clinical decisions. See `docs/LIMITATIONS.md`.

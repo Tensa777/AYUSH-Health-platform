@@ -1,22 +1,25 @@
 {
-  "name": "ayush-central-integrator",
+  "name": "ayush-siddha-independent",
   "version": "3.0.0",
   "private": true,
-  "description": "Central AYUSH integration platform for independent healthcare microservices.",
+  "description": "Independent Siddha AYUSH app connected to the shared Ayurveda clinical platform",
   "scripts": {
     "dev": "node scripts/dev-all.js",
-    "start": "node scripts/dev-all.js",
+    "dev:frontend": "vite --host 0.0.0.0",
+    "start": "node scripts/dev-all.js --no-frontend",
+    "build": "vite build",
+    "preview": "vite preview --host 0.0.0.0",
     "health": "node scripts/health.js",
+    "test": "node scripts/siddha-smoke-test.js",
     "check": "node scripts/check-syntax.js",
+    "seed": "node scripts/seed-demo.js",
     "models": "node scripts/copy-models.js",
     "postinstall": "node scripts/copy-models.js",
     "test:reader": "node scripts/reader-test.js",
-    "prepare:data": "node scripts/prepare-shared-data.js",
-    "build": "npm run check"
+    "prepare:data": "node scripts/prepare-shared-data.js"
   },
   "dependencies": {
     "@vladmandic/face-api": "^1.7.15",
-    "@whiskeysockets/baileys": "6.7.22",
     "axios": "^1.7.0",
     "better-sqlite3": "^12.0.0",
     "cors": "^2.8.5",
@@ -25,8 +28,8 @@
     "express": "^4.21.0",
     "http-proxy-middleware": "^3.0.3",
     "multer": "^2.5.0",
+    "pdfkit": "^0.20.2",
     "pg": "^8.23.1",
-    "qrcode-terminal": "^0.12.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-router-dom": "^7.0.0",
@@ -37,13 +40,8 @@
     "vite": "^6.0.0"
   },
   "optionalDependencies": {
-    "@huggingface/transformers": "^4.3.2",
+    "@huggingface/transformers": "^3.8.1",
     "ffmpeg-static": "^5.2.0",
     "pino": "^9.0.0"
-  },
-  "allowScripts": {
-    "better-sqlite3@12.11.1": true,
-    "esbuild@0.25.12": true,
-    "@whiskeysockets/baileys@6.7.22": true
   }
 }
